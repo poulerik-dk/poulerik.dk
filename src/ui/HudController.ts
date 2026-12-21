@@ -269,8 +269,28 @@ export class HudController {
   public showRunEnd(snap: HudSnapshot, reason: 'eaten' | 'finished'): void {
     this.endModal.hidden = false;
 
+    const mockingSkierPlurals = [
+      'ski-dderikker',
+      'blærede ski-dderikker',
+      'klodsede ski-lømler',
+      'pivede ski-skvat',
+      'klynkende ski-snobber',
+      'fartblinde piste-bøller',
+      'paniske piste-pjok',
+      'skræmte ski-tosser',
+    ];
+    const mockingSkierVerbs = ['åd', 'guffede', 'hapsede', 'slugte', 'nappede', 'fortærede'];
+    const mockingSkierSingulars = [
+      'lille ski-dderik',
+      'blærede ski-snob',
+      'klodsede ski-lømmel',
+      'pivede piste-pjok',
+      'lille ski-skvat',
+    ];
+
     if (snap.mode === 'yeti') {
       if (snap.skiersCaught <= 1) {
+        this.endKicker.hidden = false;
         this.endKicker.textContent = 'SULTEN SNEMAND...';
         this.endKicker.className = 'modal-kicker danger';
         this.endTitle.textContent =
@@ -280,16 +300,20 @@ export class HudController {
         this.endTip.textContent = '';
         this.endTip.hidden = true;
       } else {
-        this.endKicker.textContent = 'SNEMAND-JAGT SLUT';
-        this.endKicker.className = 'modal-kicker good';
-        this.endTitle.textContent = `Du fangede ${snap.skiersCaught} skiløbere!`;
+        this.endKicker.hidden = true;
+        this.endKicker.textContent = '';
+        const verb = mockingSkierVerbs[Math.floor(Math.random() * mockingSkierVerbs.length)];
+        const noun = mockingSkierPlurals[Math.floor(Math.random() * mockingSkierPlurals.length)];
+        this.endTitle.textContent = `Du ${verb} ${snap.skiersCaught} ${noun}!`;
         this.endTip.textContent = 'Den afskyelige lille snemand er stolt af sin far!';
         this.endTip.hidden = false;
       }
     } else if (reason === 'eaten') {
+      this.endKicker.hidden = false;
       this.endKicker.textContent = 'HAPS!';
       this.endKicker.className = 'modal-kicker danger';
-      this.endTitle.textContent = 'Den afskyelige snemand fangede dig.';
+      const jab = mockingSkierSingulars[Math.floor(Math.random() * mockingSkierSingulars.length)];
+      this.endTitle.textContent = `Den afskyelige snemand åd dig, din ${jab}.`;
       if (snap.yetiSurvivedCount > 0) {
         this.endTip.textContent = `Du løb fra ${snap.yetiSurvivedCount} ${snap.yetiSurvivedCount === 1 ? 'snemand' : 'snemænd'}, før du blev fanget!`;
         this.endTip.hidden = false;
@@ -298,6 +322,7 @@ export class HudController {
         this.endTip.hidden = true;
       }
     } else {
+      this.endKicker.hidden = false;
       this.endKicker.textContent =
         snap.mode === 'tree_slalom' ? 'TRÆSLALOM GENNEMFØRT' : 'SLALOM GENNEMFØRT';
       this.endKicker.className = 'modal-kicker good';

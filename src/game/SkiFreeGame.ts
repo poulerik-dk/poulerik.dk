@@ -176,7 +176,7 @@ export class SkiFreeGame {
       this.timeBonusSeq++;
       this.timeBonusLabel = `+${YETI_CATCH_BONUS_SECONDS}s`;
       this.playerYeti.startFeast(0, this.terrain);
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 8; i++) {
         this.step(this.fixedDt);
       }
       this.emitHud();

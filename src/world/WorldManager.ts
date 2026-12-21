@@ -612,6 +612,7 @@ export class WorldManager {
         dog.vx = fromLeft ? 4.8 + Math.random() * 2.5 : -(4.8 + Math.random() * 2.5);
         dog.active = true;
         dog.hitCooldown = 0;
+        dog.group.position.set(dog.x, this.terrain.getHeightAt(dog.x, dog.z), dog.z);
         dog.group.visible = true;
         dog.group.rotation.y = dog.vx > 0 ? 0 : Math.PI;
         return;
@@ -629,6 +630,7 @@ export class WorldManager {
         rival.vz = yetiHunt ? -(17 + Math.random() * 6.5) : -(11 + Math.random() * 6);
         rival.active = true;
         rival.hitCooldown = 0;
+        rival.group.position.set(rival.x, this.terrain.getHeightAt(rival.x, rival.z), rival.z);
         rival.group.visible = true;
         return;
       }
@@ -766,12 +768,23 @@ export class WorldManager {
       }
     }
 
-    // Update rival / prey skiers & snowboarders (frozen in terror during Snemand's feast!)
+    // Update rival / prey skiers & snowboarders (frozen in place during Snemand's feast, except close bystanders scatter aside!)
     let activeRivals = 0;
     let screamedThisFrame = false;
     for (const rival of this.rivals) {
       if (!rival.active) continue;
       if (pauseNpcs) {
+        const dx = rival.x - playerX;
+        const dz = rival.z - playerZ;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 10.5) {
+          const pushDir = dx >= 0 ? 1 : -1;
+          rival.x = Math.max(-56, Math.min(56, rival.x + pushDir * 18 * dt));
+          const ry = this.terrain.getHeightAt(rival.x, rival.z);
+          const panicHop = Math.abs(Math.sin(time * 24 + rival.x)) * 0.22;
+          rival.group.position.set(rival.x, ry + panicHop, rival.z);
+          rival.group.rotation.set(SLOPE_ANGLE_RAD * 0.4, -pushDir * 1.15, Math.sin(time * 28) * 0.25);
+        }
         activeRivals++;
         continue;
       }

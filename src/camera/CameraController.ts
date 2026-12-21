@@ -215,15 +215,27 @@ export class CameraController {
       this.firstPos.z - Math.cos(lookYaw) * lookDist
     );
 
-    this.applyBlendedRig(dt, t, playerYeti.feasting ? 0 : playerYeti.carveAngle, 0);
+    this.applyBlendedRig(
+      dt,
+      t,
+      playerYeti.feasting ? 0 : playerYeti.carveAngle,
+      0,
+      playerYeti.feasting
+    );
   }
 
-  private applyBlendedRig(dt: number, t: number, carveAngle: number, glanceBlend: number): void {
+  private applyBlendedRig(
+    dt: number,
+    t: number,
+    carveAngle: number,
+    glanceBlend: number,
+    fastFollow = false
+  ): void {
     this.targetPos.lerpVectors(this.thirdPos, this.firstPos, t);
     this.targetLook.lerpVectors(this.thirdLook, this.firstLook, t);
 
-    const posFollow = THREE.MathUtils.lerp(7.5, 28, t);
-    const lookFollow = THREE.MathUtils.lerp(9.5, 24, t);
+    const posFollow = THREE.MathUtils.lerp(fastFollow ? 15.5 : 7.5, 28, t);
+    const lookFollow = THREE.MathUtils.lerp(fastFollow ? 17.5 : 9.5, 24, t);
     this.currentPos.lerp(this.targetPos, Math.min(1, posFollow * dt));
     this.currentLook.lerp(this.targetLook, Math.min(1, lookFollow * dt));
 

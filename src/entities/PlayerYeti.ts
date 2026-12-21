@@ -357,7 +357,7 @@ export class PlayerYeti {
   public startFeast(paletteIndex: number, terrain: Terrain): void {
     this.feasting = true;
     this.feastElapsed = 0;
-    this.feastDuration = 2.55;
+    this.feastDuration = 2.85;
     this.feastMocked = false;
     this.feastChomp1Played = false;
     this.feastChomp2Played = false;
@@ -390,8 +390,8 @@ export class PlayerYeti {
 
   /**
    * Advances the paused feast sequence:
-   * - 0.00s..1.08s: Hoists wriggling skier to jaws and chomps/swallows whole
-   * - 1.08s..2.55s: Opportunity to press/hold T (HÅN) for comedic teabagging, victory hops & +1s bonus!
+   * - 0.00s..1.42s: Hoists wriggling skier full-size right into Snemand's jaws and chomps/swallows whole
+   * - 1.42s..2.85s: Opportunity to press/hold T (HÅN) for comedic teabagging, victory hops & +1s bonus!
    */
   public updateFeast(
     dt: number,
@@ -414,26 +414,26 @@ export class PlayerYeti {
     const t = this.feastElapsed;
 
     // Crunchy chomps during the gulp
-    if (!this.feastChomp1Played && t >= 0.28) {
+    if (!this.feastChomp1Played && t >= 0.52) {
       this.feastChomp1Played = true;
       callbacks.onChomp();
       const pal = RIVAL_PALETTES[this.feastPaletteIdx];
-      world.emitBurst(this.x, this.y + 2.4, this.z - 0.7, 10, pal.ski, 6, 7, 0.85);
+      world.emitBurst(this.x, this.y + 2.6, this.z - 0.8, 10, pal.ski, 6, 7, 0.85);
     }
-    if (!this.feastChomp2Played && t >= 0.76) {
+    if (!this.feastChomp2Played && t >= 1.02) {
       this.feastChomp2Played = true;
       callbacks.onChomp();
       const pal = RIVAL_PALETTES[this.feastPaletteIdx];
-      world.emitBurst(this.x, this.y + 2.5, this.z - 0.6, 10, pal.beanie, 6, 6, 0.8);
+      world.emitBurst(this.x, this.y + 2.7, this.z - 0.7, 10, pal.beanie, 6, 6, 0.8);
     }
 
     // Swallowed whole!
-    if (!this.feastSwallowBurstPlayed && t >= 1.08) {
+    if (!this.feastSwallowBurstPlayed && t >= 1.42) {
       this.feastSwallowBurstPlayed = true;
       this.capturedSkierHolder.visible = false;
       this.fpCapturedHolder.visible = false;
       this.emitSonicRing(0x22c55e, 8.6, 0.56);
-      world.emitBurst(this.x, this.y + 2.2, this.z - 0.5, 14, 0xfacc15, 7, 6, 0.9);
+      world.emitBurst(this.x, this.y + 2.3, this.z - 0.5, 14, 0xfacc15, 7, 6, 0.9);
       callbacks.onSwallow();
     }
 
@@ -451,13 +451,13 @@ export class PlayerYeti {
         this.emitSonicRing(0xfacc15, 7.6, 0.48);
         callbacks.onGloatLaugh();
       }
-      // Holding HÅN slightly extends the mock celebration (up to 3.25s max)
-      if (t > this.feastDuration - 0.35 && this.feastDuration < 3.25) {
-        this.feastDuration = Math.min(3.25, this.feastDuration + dt * 0.9);
+      // Holding HÅN slightly extends the mock celebration (up to 3.55s max)
+      if (t > this.feastDuration - 0.35 && this.feastDuration < 3.55) {
+        this.feastDuration = Math.min(3.55, this.feastDuration + dt * 0.9);
       }
     }
 
-    const activeMocking = t >= 1.08 && (input.gloat || this.feastMocked);
+    const activeMocking = t >= 1.42 && (input.gloat || this.feastMocked);
     this.gloating = activeMocking;
     if (activeMocking) {
       this.gloatPhase += dt * 15.8;
@@ -466,7 +466,7 @@ export class PlayerYeti {
     this.syncFeastVisuals();
 
     // Speedrunners can also leap right back into the hunt after swallowing by hitting Space or Boost
-    const earlyResume = t > 1.25 && !input.gloat && (input.jumpPressed || input.boost);
+    const earlyResume = t > 1.55 && !input.gloat && (input.jumpPressed || input.boost);
     if (t >= this.feastDuration || earlyResume) {
       this.feasting = false;
       this.gloating = false;
@@ -481,49 +481,50 @@ export class PlayerYeti {
   private syncFeastVisuals(): void {
     const t = this.feastElapsed;
 
-    if (t < 1.08) {
-      // Phase A: Hoist the wriggling skier right into Snemand's chomping jaws!
-      const p = Math.min(1, t / 1.08);
+    if (t < 1.42) {
+      // Phase A: Hoist the wriggling skier HIGH right in front of Snemand's jaws, then chomp-gulp!
+      const p = Math.min(1, t / 1.42);
+      const gulpP = Math.max(0, (t - 0.48) / 0.94); // 0 during hoist showcase, 0..1 during chomp-swallow
       const chomp = Math.abs(Math.sin(t * 15.5));
-      const wiggle = Math.sin(t * 34);
+      const wiggle = Math.sin(t * 36);
 
       this.cameraBobOffset = chomp * 0.14;
       this.group.position.set(this.x, this.y, this.z);
-      this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.28, -this.carveAngle * 0.35, 0);
+      this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.25, -this.carveAngle * 0.25, 0);
       this.bodyGroup.position.y = 1.24;
-      this.torso.rotation.set(0.08 - p * 0.12, 0, Math.sin(t * 11) * 0.08);
-      this.head.rotation.set(-0.18 + chomp * 0.16, 0, 0);
+      this.torso.rotation.set(0.06 - gulpP * 0.14, 0, Math.sin(t * 11) * 0.07);
+      this.head.rotation.set(-0.2 + chomp * 0.18, 0, 0);
       this.leftLeg.rotation.set(0, 0, -0.08);
       this.rightLeg.rotation.set(0, 0, 0.08);
-      // Both furry arms scoop the wriggling skier up toward the mouth
-      this.leftArm.rotation.set(-1.38 - p * 0.45, 0.42, 0.38);
-      this.rightArm.rotation.set(-1.38 - p * 0.45, -0.42, -0.38);
-      this.jaw.rotation.x = 0.18 + chomp * 0.72;
+      // Both furry arms reach FORWARD (+X) to grasp the wriggling skier and lift them into Snemand's jaws!
+      this.leftArm.rotation.set(1.52 + gulpP * 0.44, -0.38, 0.14);
+      this.rightArm.rotation.set(1.52 + gulpP * 0.44, 0.38, -0.14);
+      this.jaw.rotation.x = 0.28 + chomp * 0.72;
 
-      // 3rd-person captured skier lifts into mouth & shrinks as swallowed
-      const swallowScale = Math.max(0.05, 1 - Math.max(0, (p - 0.18) / 0.82));
+      // 3rd-person captured skier: held full-size & kicking directly between Snemand's claws, then stuffed into jaws!
+      const swallowScale = Math.max(0.05, 1.12 * (1 - gulpP * gulpP));
       this.capturedSkierHolder.visible = true;
       this.capturedSkierHolder.scale.setScalar(swallowScale);
       this.capturedSkierHolder.position.set(
-        wiggle * 0.09 * swallowScale,
-        1.48 + p * 0.32,
-        -1.08 + p * 0.62
+        wiggle * 0.08 * swallowScale,
+        1.48 + p * 0.42,
+        -1.46 + gulpP * 0.9
       );
-      this.capturedSkierHolder.rotation.set(0.25 + p * 0.4, Math.PI, wiggle * 0.32);
+      this.capturedSkierHolder.rotation.set(0.24 + gulpP * 0.55, Math.PI, wiggle * 0.36);
 
       // 1st-person giant claws scoop the wriggling skier straight up toward the camera/mouth!
       this.fpCapturedHolder.visible = true;
-      const fpScale = Math.max(0.08, 0.56 * swallowScale);
+      const fpScale = Math.max(0.08, 0.6 * swallowScale);
       this.fpCapturedHolder.scale.setScalar(fpScale);
       this.fpCapturedHolder.position.set(
-        wiggle * 0.04 * swallowScale,
-        -0.36 + p * 0.32 - chomp * 0.05,
-        -0.98 + p * 0.52
+        wiggle * 0.045 * swallowScale,
+        -0.32 + p * 0.36 - chomp * 0.05,
+        -1.02 + gulpP * 0.56
       );
-      this.fpCapturedHolder.rotation.set(0.2, Math.PI, wiggle * 0.35);
+      this.fpCapturedHolder.rotation.set(0.22, Math.PI, wiggle * 0.38);
 
-      this.fpLeftClaw.position.set(-0.56 + p * 0.14, -0.42 + p * 0.12, -0.62);
-      this.fpRightClaw.position.set(0.56 - p * 0.14, -0.42 + p * 0.12, -0.62);
+      this.fpLeftClaw.position.set(-0.56 + gulpP * 0.14, -0.42 + p * 0.12, -0.62);
+      this.fpRightClaw.position.set(0.56 - gulpP * 0.14, -0.42 + p * 0.12, -0.62);
       this.fpLeftClaw.rotation.set(0.32 + chomp * 0.16, -0.42, -0.22);
       this.fpRightClaw.rotation.set(0.32 + chomp * 0.16, 0.42, 0.22);
       return;
@@ -532,7 +533,7 @@ export class PlayerYeti {
     // Phase B: Skier swallowed! Either jubilant teabagging/hopping mockery OR smug belly-pat awaiting HÅN!
     this.capturedSkierHolder.visible = false;
     this.fpCapturedHolder.visible = false;
-    const tAfter = t - 1.08;
+    const tAfter = t - 1.42;
 
     if (this.feastMocked) {
       // Full-throttle alternating comedic teabagging squats + joyful victory arm-waving hops!
