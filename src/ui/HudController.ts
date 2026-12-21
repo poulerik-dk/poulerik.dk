@@ -239,23 +239,26 @@ export class HudController {
           snap.skiersCaught === 0
             ? 'Den afskyelige snemand går sulten i seng.'
             : 'Kun 1 lille bid — stadig sulten...';
-        this.endTip.textContent =
-          'Pas på kampesten (av for tæerne!) og brug SPRING (Space) for at fange flere skiløbere.';
+        this.endTip.textContent = '';
+        this.endTip.hidden = true;
       } else {
         this.endKicker.textContent = 'SNEMAND-JAGT SLUT';
         this.endKicker.className = 'modal-kicker good';
         this.endTitle.textContent = `Du fangede ${snap.skiersCaught} skiløbere!`;
-        this.endTip.textContent =
-          'Lille Snemand er stolt! Brug T (HÅN) for at drille skiløberne og F (FART) til spurt.';
+        this.endTip.textContent = 'Den afskyelige lille snemand er stolt af sin far!';
+        this.endTip.hidden = false;
       }
     } else if (reason === 'eaten') {
       this.endKicker.textContent = 'HAPS!';
       this.endKicker.className = 'modal-kicker danger';
       this.endTitle.textContent = 'Den afskyelige snemand fangede dig.';
-      this.endTip.textContent =
-        snap.yetiSurvivedCount > 0
-          ? `Du løb fra ${snap.yetiSurvivedCount} ${snap.yetiSurvivedCount === 1 ? 'snemand' : 'snemænd'}, før du blev fanget! Hold FART (F) næste gang.`
-          : 'Klassisk SkiFree-trick: Hold FART (F) ved 2.000 m for at løbe fra snemanden!';
+      if (snap.yetiSurvivedCount > 0) {
+        this.endTip.textContent = `Du løb fra ${snap.yetiSurvivedCount} ${snap.yetiSurvivedCount === 1 ? 'snemand' : 'snemænd'}, før du blev fanget!`;
+        this.endTip.hidden = false;
+      } else {
+        this.endTip.textContent = '';
+        this.endTip.hidden = true;
+      }
     } else {
       this.endKicker.textContent =
         snap.mode === 'tree_slalom' ? 'TRÆSLALOM GENNEMFØRT' : 'SLALOM GENNEMFØRT';
@@ -264,8 +267,8 @@ export class HudController {
         snap.gatesMissed === 0
           ? 'Fejlfri tur! Ingen missede porte.'
           : `I mål med ${snap.gatesMissed} ${snap.gatesMissed === 1 ? 'misset port' : 'missede porte'} (+${snap.penaltySeconds}s).`;
-      this.endTip.textContent =
-        'Skift til Freestyle for at lave tricks eller prøv Snemand for at jage skiløbere!';
+      this.endTip.textContent = '';
+      this.endTip.hidden = true;
     }
 
     this.endDist.textContent = `${snap.distance}m`;
