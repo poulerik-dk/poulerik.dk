@@ -4,7 +4,7 @@ import { Skier } from './Skier';
 import { SLOPE_ANGLE_RAD, Terrain } from '../world/Terrain';
 import { WorldManager } from '../world/WorldManager';
 
-export type YetiState = 'dormant' | 'ambush' | 'chasing' | 'eating';
+export type YetiState = 'dormant' | 'ambush' | 'chasing' | 'exhausted' | 'eating';
 export type YetiVocalState = 'none' | 'roar' | 'laugh' | 'growl';
 
 interface SonicWaveRing {
@@ -57,10 +57,13 @@ export class AbominableSnowman {
   private chompPlayed = false;
   private victoryLaughPlayed = false;
 
-  // Voice & evil laugh timers
+  // Voice, evil laugh, clumsy stubbed toe & sneeze timers
   private laughTimer = 1.6;
   private growlTimer = 2.4;
   private vocalAnimTimer = 0;
+  private stubToeTimer = 0;
+  private sneezeTimer = 10.5;
+  private sneezeAnimTimer = 0;
 
   // Classic SkiFree speed balance: faster than normal cruise (26.5), slower than Fast Mode (35.5)!
   private readonly chaseSpeed = 30.8;
@@ -75,7 +78,7 @@ export class AbominableSnowman {
     const toothWhite = 0xfefce8;
     const clawDark = 0x334155;
 
-    // Torso & shaggy fur tufts (tall, slightly lanky classic SkiFree proportions)
+    // Torso, shaggy fur tufts & cozy red-and-white striped Danish wool scarf!
     const torsoMesh = buildVoxelMesh([
       { x: 0, y: 0.72, z: 0, w: 1.48, h: 1.45, d: 0.96, color: furMid },
       { x: 0, y: 1.38, z: -0.04, w: 1.88, h: 0.44, d: 1.06, color: furLight },
@@ -84,6 +87,12 @@ export class AbominableSnowman {
       { x: 0.66, y: 0.25, z: 0.28, w: 0.42, h: 0.56, d: 0.45, color: furDark },
       { x: 0, y: 0.12, z: -0.34, w: 1.25, h: 0.44, d: 0.36, color: furDark },
       { x: 0, y: 0.95, z: -0.52, w: 0.98, h: 0.78, d: 0.26, color: furLight },
+      // Cozy red-and-white wool scarf + trailing scarf end
+      { x: 0, y: 1.54, z: -0.04, w: 1.34, h: 0.24, d: 1.04, color: 0xdc2626 },
+      { x: -0.34, y: 1.54, z: -0.57, w: 0.26, h: 0.26, d: 0.08, color: 0xf8fafc },
+      { x: 0.28, y: 1.54, z: -0.57, w: 0.26, h: 0.26, d: 0.08, color: 0xf8fafc },
+      { x: 0.48, y: 1.12, z: -0.58, w: 0.28, h: 0.68, d: 0.14, color: 0xdc2626 },
+      { x: 0.48, y: 0.96, z: -0.6, w: 0.3, h: 0.15, d: 0.16, color: 0xf8fafc },
     ]);
     this.torso.add(torsoMesh);
 
@@ -120,22 +129,23 @@ export class AbominableSnowman {
     this.head.add(this.jaw);
     this.torso.add(this.head);
 
-    // Long, lanky SkiFree flailing arms with shaggy cuffs & claws
-    const buildArm = (side: -1 | 1): THREE.Mesh =>
+    // Long, lanky SkiFree flailing arms with mismatched cozy winter cuffs & claws
+    const buildArm = (side: -1 | 1, cuffColor: number): THREE.Mesh =>
       buildVoxelMesh([
         { x: side * 0.12, y: -0.42, z: 0, w: 0.42, h: 0.94, d: 0.42, color: furDark },
         { x: side * 0.16, y: -1.16, z: -0.1, w: 0.48, h: 0.88, d: 0.48, color: furMid },
-        { x: side * 0.18, y: -1.68, z: -0.18, w: 0.56, h: 0.42, d: 0.56, color: furLight },
+        { x: side * 0.17, y: -1.48, z: -0.14, w: 0.56, h: 0.24, d: 0.56, color: cuffColor },
+        { x: side * 0.18, y: -1.72, z: -0.18, w: 0.54, h: 0.34, d: 0.54, color: furLight },
         { x: side * 0.06, y: -1.94, z: -0.36, w: 0.12, h: 0.24, d: 0.16, color: clawDark },
         { x: side * 0.22, y: -1.94, z: -0.36, w: 0.12, h: 0.24, d: 0.16, color: clawDark },
         { x: side * 0.36, y: -1.94, z: -0.36, w: 0.12, h: 0.24, d: 0.16, color: clawDark },
       ]);
 
     this.leftArm.position.set(-1.02, 1.38, 0);
-    this.leftArm.add(buildArm(-1));
+    this.leftArm.add(buildArm(-1, 0xdc2626));
 
     this.rightArm.position.set(1.02, 1.38, 0);
-    this.rightArm.add(buildArm(1));
+    this.rightArm.add(buildArm(1, 0xeab308));
 
     // Tiny iconic SkiFree toothpick held in right hand after eating
     this.toothpick = buildVoxelMesh(
@@ -268,6 +278,9 @@ export class AbominableSnowman {
     this.vocalAnimTimer = 0;
     this.laughTimer = 1.4;
     this.growlTimer = 2.2;
+    this.stubToeTimer = 0;
+    this.sneezeTimer = 10.5;
+    this.sneezeAnimTimer = 0;
     this.group.visible = false;
     this.toothpick.visible = false;
     this.capturedSkierProp.visible = false;
@@ -304,13 +317,15 @@ export class AbominableSnowman {
     this.victoryLaughPlayed = false;
     this.laughTimer = 1.35;
     this.growlTimer = 2.3;
+    this.stubToeTimer = 0;
+    this.sneezeTimer = 9 + Math.random() * 5;
+    this.sneezeAnimTimer = 0;
     this.soundPulse = 1.0;
     this.vocalState = 'roar';
     this.vocalAnimTimer = 0.72;
     this.toothpick.visible = false;
     this.capturedSkierProp.visible = false;
 
-    // Burst from the flank slightly ahead-side so players see him leap out even in 1st person!
     const side = Math.random() < 0.5 ? -1 : 1;
     this.x = skier.x + side * 22;
     this.z = skier.z - 16;
@@ -333,6 +348,9 @@ export class AbominableSnowman {
       onLaugh: (proximity: number, pan: number, isVictory: boolean) => void;
       onGrowl: (proximity: number, pan: number) => void;
       onStomp: (proximity: number, pan: number) => void;
+      onStubToe?: (pan: number) => void;
+      onSneeze?: (pan: number) => void;
+      onExhausted?: (pan: number) => void;
       onCatchSkier: (pan: number) => void;
       onChomp: (pan: number) => void;
       onOutran: () => void;
@@ -344,7 +362,6 @@ export class AbominableSnowman {
     this.soundPulse = Math.max(0, this.soundPulse - dt * 2.4);
     if (this.vocalAnimTimer > 0) {
       this.vocalAnimTimer -= dt;
-      // Keep pulsing the visual sound meter across each syllable of his evil laugh!
       if (this.vocalState === 'laugh') {
         const syllableWave = Math.abs(Math.sin(this.vocalAnimTimer * 16));
         this.soundPulse = Math.max(this.soundPulse, 0.45 + syllableWave * 0.55);
@@ -387,7 +404,38 @@ export class AbominableSnowman {
       return;
     }
 
+    if (this.state === 'exhausted') {
+      // Slumped over panting with hands on knees after the skier outruns him!
+      this.y = terrain.getHeightAt(this.x, this.z);
+      const pant = Math.sin(this.stateTimer * 7.5);
+      this.group.position.set(this.x, this.y - 0.15, this.z);
+      this.pelvis.position.y = 1.15;
+      this.torso.rotation.set(-0.68 + pant * 0.08, 0, 0);
+      this.head.rotation.set(0.35 + pant * 0.06, 0, 0);
+      this.leftArm.rotation.set(-0.55, 0, -0.12);
+      this.rightArm.rotation.set(-0.55, 0, 0.12);
+      this.leftLeg.rotation.set(-0.22, 0, -0.1);
+      this.rightLeg.rotation.set(-0.22, 0, 0.1);
+      this.jaw.rotation.x = 0.35 + Math.abs(pant) * 0.2;
+
+      if (this.stateTimer > 2.6 || skier.z < this.z - 120) {
+        this.state = 'dormant';
+        this.group.visible = false;
+        this.pelvis.position.y = 1.24;
+        this.head.rotation.set(0, 0, 0);
+        this.soundPulse = 0;
+        this.vocalState = 'none';
+        this.survivedCount++;
+        this.nextTriggerDist = distance + 2000;
+        callbacks.onOutran();
+      }
+      return;
+    }
+
     if (this.state === 'chasing') {
+      this.stubToeTimer = Math.max(0, this.stubToeTimer - dt);
+      this.sneezeAnimTimer = Math.max(0, this.sneezeAnimTimer - dt);
+
       const leadZ = skier.z - Math.min(8, skier.speed * 0.25);
       const dx = skier.x - this.x;
       const dz = leadZ - this.z;
@@ -396,11 +444,16 @@ export class AbominableSnowman {
       const distToSkier = this.getDistanceTo(skier);
       const proximity = this.getThreatLevel(skier);
       const boostEscape = skier.boosting && distToSkier > 28;
-      const effectiveSpeed = boostEscape
+      let effectiveSpeed = boostEscape
         ? this.chaseSpeed * 0.98
         : distToSkier > 44
           ? this.chaseSpeed + 3.2
           : this.chaseSpeed;
+
+      // Clumsy stubbed-toe hop briefly slows him down!
+      if (this.stubToeTimer > 0) {
+        effectiveSpeed *= 0.38;
+      }
 
       this.x += (dx / distToLead) * effectiveSpeed * dt;
       this.z += (dz / distToLead) * effectiveSpeed * dt;
@@ -409,7 +462,7 @@ export class AbominableSnowman {
       const faceYaw = Math.atan2(-dx, -dz);
       this.group.rotation.y = faceYaw;
 
-      // Unstoppable Yeti smashes small trees & stumps in his path
+      // Smashes pine trees effortlessly — but stubbing a toe on a boulder makes him hop & yelp "AV!"
       for (const obs of world.obstacles) {
         if (!obs.active || obs.smashed || obs.kind === 'ramp' || obs.kind === 'mogul') continue;
         const odx = obs.x - this.x;
@@ -417,14 +470,29 @@ export class AbominableSnowman {
         if (odx * odx + odz * odz < (obs.radius + 1.45) ** 2) {
           obs.smashed = true;
           world.updateObstacleMatrix(obs);
-          world.emitBurst(obs.x, obs.y + 1.4, obs.z, 10, 0x2ea057, 7, 7, 1.2);
-          world.emitBurst(obs.x, obs.y + 1.0, obs.z, 8, 0xf4f9ff, 8, 6, 1.1);
+          if (obs.kind === 'rock' && this.stubToeTimer <= 0) {
+            this.stubToeTimer = 0.65;
+            world.emitBurst(obs.x, obs.y + 0.8, obs.z, 12, 0x8893a0, 7, 6, 1.1);
+            callbacks.onStubToe?.(pan);
+          } else {
+            world.emitBurst(obs.x, obs.y + 1.4, obs.z, 10, 0x2ea057, 7, 7, 1.2);
+            world.emitBurst(obs.x, obs.y + 1.0, obs.z, 8, 0xf4f9ff, 8, 6, 1.1);
+          }
         }
       }
 
-      // Periodic villainous evil laugh & close-range growls!
+      // Occasional comedic snow-sneeze ("ATJUU!")
+      this.sneezeTimer -= dt;
+      if (this.sneezeTimer <= 0 && this.vocalAnimTimer <= 0 && this.stubToeTimer <= 0) {
+        this.sneezeTimer = 11 + Math.random() * 6;
+        this.sneezeAnimTimer = 0.52;
+        world.emitBurst(this.x, this.y + 2.5, this.z - 0.8, 12, 0xffffff, 7, 5, 0.9);
+        callbacks.onSneeze?.(pan);
+      }
+
+      // Periodic villainous evil laugh & close-range growls
       this.laughTimer -= dt * (1 + proximity * 0.45);
-      if (this.laughTimer <= 0 && this.vocalAnimTimer <= 0) {
+      if (this.laughTimer <= 0 && this.vocalAnimTimer <= 0 && this.stubToeTimer <= 0) {
         this.laughTimer = 3.4 + Math.random() * 1.8;
         this.vocalState = 'laugh';
         this.vocalAnimTimer = 1.08;
@@ -434,7 +502,7 @@ export class AbominableSnowman {
       }
 
       this.growlTimer -= dt;
-      if (this.growlTimer <= 0 && distToSkier < 18 && this.vocalAnimTimer <= 0) {
+      if (this.growlTimer <= 0 && distToSkier < 18 && this.vocalAnimTimer <= 0 && this.stubToeTimer <= 0) {
         this.growlTimer = 2.0 + Math.random() * 1.2;
         this.vocalState = 'growl';
         this.vocalAnimTimer = 0.45;
@@ -443,49 +511,60 @@ export class AbominableSnowman {
         callbacks.onGrowl(proximity, pan);
       }
 
-      // Frantic bounding lope + classic SkiFree flailing arms
-      this.stridePhase += dt * 13.5;
-      const stride = Math.sin(this.stridePhase);
-      const bounce = Math.abs(Math.cos(this.stridePhase)) * 0.62;
-
-      this.group.position.set(this.x, this.y + bounce, this.z);
-      this.torso.rotation.x = -0.24 + Math.sin(this.stridePhase * 2) * 0.08;
-      this.torso.rotation.z = stride * 0.14;
-
-      this.leftArm.rotation.set(-2.25 + stride * 0.85, 0, -0.35 - Math.abs(stride) * 0.35);
-      this.rightArm.rotation.set(-2.25 - stride * 0.85, 0, 0.35 + Math.abs(stride) * 0.35);
-
-      this.leftLeg.rotation.x = stride * 0.92;
-      this.rightLeg.rotation.x = -stride * 0.92;
-
-      // Animate hinged voxel jaw visibly cackling during evil laugh!
-      if (this.vocalState === 'laugh') {
-        this.jaw.rotation.x = 0.24 + Math.abs(Math.sin(this.vocalAnimTimer * 18)) * 0.56;
+      // Frantic bounding lope (or one-footed stubbed-toe hop!)
+      if (this.stubToeTimer > 0) {
+        const hop = Math.abs(Math.sin(this.stubToeTimer * 22)) * 0.7;
+        this.group.position.set(this.x, this.y + hop, this.z);
+        this.torso.rotation.set(-0.35, 0, Math.sin(this.stubToeTimer * 24) * 0.25);
+        this.leftLeg.rotation.set(-1.15, 0, 0); // clutching stubbed foot!
+        this.rightLeg.rotation.set(0.2, 0, 0);
+        this.leftArm.rotation.set(-0.6, 0.3, 0.2);
+        this.rightArm.rotation.set(-0.6, -0.3, -0.2);
+        this.jaw.rotation.x = 0.58;
       } else {
-        this.jaw.rotation.x = 0.28 + Math.abs(stride) * 0.32;
-      }
+        this.stridePhase += dt * 13.5;
+        const stride = Math.sin(this.stridePhase);
+        const bounce = Math.abs(Math.cos(this.stridePhase)) * 0.62;
 
-      // Stamp footprints + distance-scaled bass stomp + snow shockwave ring on each footfall
-      const halfStep = Math.floor(this.stridePhase / Math.PI);
-      if (halfStep !== this.lastFootstepHalf) {
-        this.lastFootstepHalf = halfStep;
-        const footSide = halfStep % 2 === 0 ? -0.55 : 0.55;
-        terrain.addYetiFootprint(this.x + footSide, this.z, faceYaw);
-        world.emitBurst(this.x + footSide, this.y + 0.2, this.z, 4, 0xdbeafe, 4, 3.5, 0.9);
-        this.soundPulse = Math.max(this.soundPulse, 0.32 + proximity * 0.68);
-        this.emitSonicRing(
-          this.x + footSide,
-          this.y,
-          this.z,
-          proximity > 0.65 ? 0xef4444 : 0x93c5fd,
-          3.2 + proximity * 3.8,
-          0.42
-        );
-        callbacks.onStomp(proximity, pan);
+        this.group.position.set(this.x, this.y + bounce, this.z);
+        this.torso.rotation.x = -0.24 + Math.sin(this.stridePhase * 2) * 0.08;
+        this.torso.rotation.z = stride * 0.14;
+        this.head.rotation.x =
+          this.sneezeAnimTimer > 0 ? Math.sin(this.sneezeAnimTimer * 18) * 0.48 : 0;
+
+        this.leftArm.rotation.set(-2.25 + stride * 0.85, 0, -0.35 - Math.abs(stride) * 0.35);
+        this.rightArm.rotation.set(-2.25 - stride * 0.85, 0, 0.35 + Math.abs(stride) * 0.35);
+
+        this.leftLeg.rotation.set(stride * 0.92, 0, 0);
+        this.rightLeg.rotation.set(-stride * 0.92, 0, 0);
+
+        if (this.vocalState === 'laugh') {
+          this.jaw.rotation.x = 0.24 + Math.abs(Math.sin(this.vocalAnimTimer * 18)) * 0.56;
+        } else {
+          this.jaw.rotation.x = 0.28 + Math.abs(stride) * 0.32;
+        }
+
+        const halfStep = Math.floor(this.stridePhase / Math.PI);
+        if (halfStep !== this.lastFootstepHalf) {
+          this.lastFootstepHalf = halfStep;
+          const footSide = halfStep % 2 === 0 ? -0.55 : 0.55;
+          terrain.addYetiFootprint(this.x + footSide, this.z, faceYaw);
+          world.emitBurst(this.x + footSide, this.y + 0.2, this.z, 4, 0xdbeafe, 4, 3.5, 0.9);
+          this.soundPulse = Math.max(this.soundPulse, 0.32 + proximity * 0.68);
+          this.emitSonicRing(
+            this.x + footSide,
+            this.y,
+            this.z,
+            proximity > 0.65 ? 0xef4444 : 0x93c5fd,
+            3.2 + proximity * 3.8,
+            0.42
+          );
+          callbacks.onStomp(proximity, pan);
+        }
       }
 
       // Check catch condition
-      if (distToSkier < 2.35 && skier.heightAboveGround < 2.4) {
+      if (distToSkier < 2.35 && skier.heightAboveGround < 2.4 && this.stubToeTimer <= 0) {
         this.state = 'eating';
         this.stateTimer = 0;
         this.chompPlayed = false;
@@ -505,17 +584,15 @@ export class AbominableSnowman {
         return;
       }
 
-      // Check if player outran the Yeti using Fast Mode
-      if (skier.z < this.z - 68) {
+      // If player pulls far ahead using Fast Mode, Yeti slumps over exhausted & panting!
+      if (skier.z < this.z - 58) {
         this.outrunTimer += dt;
-        if (this.outrunTimer > 2.2) {
-          this.state = 'dormant';
-          this.group.visible = false;
+        if (this.outrunTimer > 1.8) {
+          this.state = 'exhausted';
+          this.stateTimer = 0;
           this.soundPulse = 0;
           this.vocalState = 'none';
-          this.survivedCount++;
-          this.nextTriggerDist = distance + 2000;
-          callbacks.onOutran();
+          callbacks.onExhausted?.(pan);
         }
       } else {
         this.outrunTimer = Math.max(0, this.outrunTimer - dt);

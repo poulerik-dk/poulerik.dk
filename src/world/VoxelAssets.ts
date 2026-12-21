@@ -296,3 +296,127 @@ export function createVoxelRival(isSnowboarder: boolean, paletteIndex = 0): THRE
   group.add(buildVoxelMesh(boxes));
   return group;
 }
+
+/**
+ * Cozy chunky voxel Snow Cabin with warm glowing window, chimney, and wooden PRIVAT yard sign!
+ */
+export function createYetiCabinMesh(): {
+  group: THREE.Group;
+  smokePuffs: THREE.Mesh[];
+} {
+  const group = new THREE.Group();
+  const cabin = buildVoxelMesh([
+    // Stone foundation
+    { x: 0, y: 0.35, z: 0, w: 6.0, h: 0.7, d: 5.2, color: 0x64748b },
+    // Cozy timber log walls
+    { x: 0, y: 1.95, z: 0, w: 5.6, h: 2.5, d: 4.8, color: 0x7c4d2b },
+    // Horizontal log accent trim
+    { x: 0, y: 1.25, z: 0, w: 5.75, h: 0.22, d: 4.95, color: 0x653d20 },
+    { x: 0, y: 2.35, z: 0, w: 5.75, h: 0.22, d: 4.95, color: 0x653d20 },
+    // Wooden front door (facing -Z downhill/yard)
+    { x: -1.1, y: 1.55, z: -2.44, w: 1.25, h: 1.9, d: 0.16, color: 0x4e2d16 },
+    { x: -0.68, y: 1.52, z: -2.54, w: 0.14, h: 0.14, d: 0.12, color: 0xfacc15 },
+    // Warm glowing amber window + mullions
+    { x: 1.25, y: 1.95, z: -2.44, w: 1.45, h: 1.15, d: 0.14, color: 0xfde047 },
+    { x: 1.25, y: 1.95, z: -2.52, w: 1.55, h: 0.14, d: 0.08, color: 0x4e2d16 },
+    { x: 1.25, y: 1.95, z: -2.52, w: 0.14, h: 1.25, d: 0.08, color: 0x4e2d16 },
+    // Stepped snow-covered pitched roof
+    { x: 0, y: 3.45, z: 0, w: 6.4, h: 0.55, d: 5.5, color: 0x475569 },
+    { x: 0, y: 3.95, z: 0, w: 5.2, h: 0.52, d: 4.6, color: 0xf1f7ff },
+    { x: 0, y: 4.42, z: 0, w: 3.7, h: 0.5, d: 3.6, color: 0xf8fbff },
+    { x: 0, y: 4.86, z: 0, w: 2.1, h: 0.44, d: 2.4, color: 0xffffff },
+    // Stone chimney
+    { x: 1.65, y: 4.85, z: 0.8, w: 0.96, h: 2.1, d: 0.96, color: 0x64748b },
+    { x: 1.65, y: 5.95, z: 0.8, w: 1.12, h: 0.22, d: 1.12, color: 0xe2e8f0 },
+    // Crooked wooden "PRIVAT" yard sign right out front
+    { x: -3.9, y: 0.95, z: -3.2, w: 0.22, h: 1.9, d: 0.22, color: 0x5c3a1e },
+    { x: -3.9, y: 1.65, z: -3.26, w: 1.65, h: 0.68, d: 0.16, color: 0xd9a86c },
+    { x: -3.9, y: 1.65, z: -3.36, w: 1.25, h: 0.16, d: 0.06, color: 0xb91c1c },
+  ]);
+  group.add(cabin);
+
+  // 3 gentle voxel smoke puffs rising from the chimney
+  const smokePuffs: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const puff = buildVoxelMesh(
+      [{ x: 0, y: 0, z: 0, w: 0.62, h: 0.52, d: 0.62, color: 0xe2e8f0 }],
+      false
+    );
+    puff.position.set(1.65, 6.2 + i * 0.95, 0.8);
+    group.add(puff);
+    smokePuffs.push(puff);
+  }
+
+  return { group, smokePuffs };
+}
+
+/**
+ * Cute wooden mailbox outside the cabin (ready to be rudely smashed by a passing skier!)
+ */
+export function createMailboxMesh(): THREE.Group {
+  const group = new THREE.Group();
+  const box = buildVoxelMesh([
+    { x: 0, y: 0.6, z: 0, w: 0.2, h: 1.2, d: 0.2, color: 0x5c3a1e },
+    { x: 0, y: 1.32, z: 0, w: 0.58, h: 0.44, d: 0.82, color: 0x2563eb },
+    { x: 0.34, y: 1.38, z: -0.1, w: 0.1, h: 0.36, d: 0.12, color: 0xef4444 },
+  ]);
+  group.add(box);
+  return group;
+}
+
+/**
+ * Adorable chunky voxel Baby Snemand (Lille Snemand) with oversized cute eyes & blue pom-pom beanie!
+ */
+export function createBabyYetiRig(): {
+  group: THREE.Group;
+  body: THREE.Group;
+  beanie: THREE.Mesh;
+  leftArm: THREE.Mesh;
+  rightArm: THREE.Mesh;
+} {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+
+  const torsoHead = buildVoxelMesh([
+    // Chubby little fluffy torso
+    { x: 0, y: 0.55, z: 0, w: 0.72, h: 0.66, d: 0.54, color: 0xc5d2df },
+    { x: 0, y: 0.58, z: -0.28, w: 0.5, h: 0.42, d: 0.12, color: 0xeaf2fa },
+    // Tiny cute feet
+    { x: -0.2, y: 0.14, z: -0.06, w: 0.26, h: 0.26, d: 0.38, color: 0x8b9bad },
+    { x: 0.2, y: 0.14, z: -0.06, w: 0.26, h: 0.26, d: 0.38, color: 0x8b9bad },
+    // Big round baby head
+    { x: 0, y: 1.12, z: -0.02, w: 0.7, h: 0.58, d: 0.62, color: 0xdbe6f2 },
+    // Big innocent dark eyes with bright white sparkle!
+    { x: -0.16, y: 1.16, z: -0.34, w: 0.15, h: 0.16, d: 0.08, color: 0x0f172a },
+    { x: 0.16, y: 1.16, z: -0.34, w: 0.15, h: 0.16, d: 0.08, color: 0x0f172a },
+    { x: -0.19, y: 1.2, z: -0.38, w: 0.06, h: 0.06, d: 0.04, color: 0xffffff },
+    { x: 0.13, y: 1.2, z: -0.38, w: 0.06, h: 0.06, d: 0.04, color: 0xffffff },
+    // Rosy cheeks + tiny smile
+    { x: -0.26, y: 1.04, z: -0.33, w: 0.12, h: 0.08, d: 0.05, color: 0xfca5a5 },
+    { x: 0.26, y: 1.04, z: -0.33, w: 0.12, h: 0.08, d: 0.05, color: 0xfca5a5 },
+    { x: 0, y: 1.0, z: -0.33, w: 0.18, h: 0.07, d: 0.05, color: 0x475569 },
+  ]);
+
+  // Little blue knitted beanie + white pom-pom (can tilt crooked when bonked!)
+  const beanie = buildVoxelMesh([
+    { x: 0, y: 0.14, z: 0, w: 0.74, h: 0.26, d: 0.66, color: 0x2563eb },
+    { x: 0, y: 0.34, z: 0, w: 0.24, h: 0.22, d: 0.24, color: 0xf8fafc },
+  ]);
+  beanie.position.set(0, 1.38, -0.02);
+
+  const leftArm = buildVoxelMesh([
+    { x: -0.16, y: -0.14, z: 0, w: 0.24, h: 0.44, d: 0.24, color: 0xb5c3d1 },
+    { x: -0.16, y: -0.34, z: 0, w: 0.26, h: 0.16, d: 0.26, color: 0xef4444 }, // tiny red mitten
+  ]);
+  leftArm.position.set(-0.38, 0.74, 0);
+
+  const rightArm = buildVoxelMesh([
+    { x: 0.16, y: -0.14, z: 0, w: 0.24, h: 0.44, d: 0.24, color: 0xb5c3d1 },
+    { x: 0.16, y: -0.34, z: 0, w: 0.26, h: 0.16, d: 0.26, color: 0xef4444 },
+  ]);
+  rightArm.position.set(0.38, 0.74, 0);
+
+  body.add(torsoHead, beanie, leftArm, rightArm);
+  group.add(body);
+  return { group, body, beanie, leftArm, rightArm };
+}

@@ -551,6 +551,31 @@ body {
   border-color: #a16207;
 }
 
+/* Clean movie framing during the 6.4s opening cinematic */
+#app.intro-active .telemetry-card,
+#app.intro-active .control-strip,
+#app.intro-active .action-dock {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skip-intro-btn {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 26px);
+  z-index: 35;
+  padding: 9px 14px;
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+  border: 2px solid var(--ink);
+  background: var(--surface-strong);
+  box-shadow: 3px 3px 0 rgba(15, 34, 56, 0.24);
+}
+
+.skip-intro-btn[hidden] {
+  display: none;
+}
+
 /* Minimal poulerik.dk bottom credit */
 .bottom-credit {
   position: fixed;

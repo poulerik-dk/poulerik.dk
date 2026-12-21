@@ -43,6 +43,8 @@ export class HudController {
   private readonly playAgainBtn = document.getElementById('btn-play-again')!;
   private readonly switchCamEndBtn = document.getElementById('btn-switch-cam-end')!;
 
+  private readonly appEl = document.getElementById('app')!;
+  private readonly skipIntroBtn = document.getElementById('btn-skip-intro')!;
   private readonly jumpPad = document.getElementById('btn-jump')!;
   private readonly jumpPadLabel = document.getElementById('jump-pad-label')!;
   private readonly gloatPad = document.getElementById('btn-gloat')!;
@@ -58,6 +60,10 @@ export class HudController {
       this.tiltBtn.hidden = false;
       this.footerHint.textContent = 'Træk for at styre · Tryk HOP/TRICK · Hold FART';
     }
+
+    this.skipIntroBtn.addEventListener('click', () => {
+      this.game.skipIntro();
+    });
 
     this.modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -147,6 +153,9 @@ export class HudController {
   }
 
   public update(snap: HudSnapshot): void {
+    this.appEl.classList.toggle('intro-active', snap.introPlaying);
+    this.skipIntroBtn.hidden = !snap.introPlaying;
+
     this.distEl.textContent = `${snap.distance}m`;
     this.timeEl.textContent = formatDaSeconds(snap.time);
     this.speedEl.textContent = `${snap.speedKmh}`;
@@ -217,14 +226,22 @@ export class HudController {
     this.endModal.hidden = false;
 
     if (snap.mode === 'yeti') {
-      this.endKicker.textContent = 'SNEMAND-JAGT SLUT';
-      this.endKicker.className = 'modal-kicker good';
-      this.endTitle.textContent =
-        snap.skiersCaught === 1
-          ? 'Du fangede 1 skiløber!'
-          : `Du fangede ${snap.skiersCaught} skiløbere!`;
-      this.endTip.textContent =
-        'Tip: Brug SPRING (Space) for at kaste dig over skiløberne og FART (F) til spurt — hver fangst giver +3s!';
+      if (snap.skiersCaught <= 1) {
+        this.endKicker.textContent = 'SULTEN SNEMAND...';
+        this.endKicker.className = 'modal-kicker danger';
+        this.endTitle.textContent =
+          snap.skiersCaught === 0
+            ? 'Den afskyelige snemand går sulten i seng.'
+            : 'Kun 1 lille bid — stadig sulten...';
+        this.endTip.textContent =
+          'Pas på kampesten (av for tæerne!) og brug SPRING (Space) for at fange flere skiløbere.';
+      } else {
+        this.endKicker.textContent = 'SNEMAND-JAGT SLUT';
+        this.endKicker.className = 'modal-kicker good';
+        this.endTitle.textContent = `Du fangede ${snap.skiersCaught} skiløbere!`;
+        this.endTip.textContent =
+          'Lille Snemand er stolt! Brug T (HÅN) for at drille skiløberne og F (FART) til spurt.';
+      }
     } else if (reason === 'eaten') {
       this.endKicker.textContent = 'HAPS!';
       this.endKicker.className = 'modal-kicker danger';

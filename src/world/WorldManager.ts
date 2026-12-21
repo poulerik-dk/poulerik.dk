@@ -7,6 +7,7 @@ import {
   createVoxelDog,
   createVoxelGeometrySet,
   createVoxelRival,
+  createYetiCabinMesh,
   VoxelGeometrySet,
 } from './VoxelAssets';
 
@@ -68,9 +69,13 @@ export class WorldManager {
   private readonly flameMesh: THREE.InstancedMesh;
   private readonly liftChairs: { mesh: THREE.Group; localZ: number; side: number }[] = [];
 
-  // Dynamic voxel NPCs
+  // Dynamic voxel NPCs & Yeti's 1,940m roadside cabin
   public readonly dogs: WanderingDog[] = [];
   public readonly rivals: RivalNpc[] = [];
+  private readonly roadsideCabin: { group: THREE.Group; smokePuffs: THREE.Mesh[] };
+  private cabinPlacedForRun = false;
+  private cabinLocalZ = 999;
+  private cabinX = -14;
 
   // Falling alpine snow (GPU points box wrapping around camera)
   private readonly snowPoints: THREE.Points;
@@ -197,6 +202,11 @@ export class WorldManager {
       });
     }
 
+    // Scenic roadside Yeti Snow Cabin (placed at ~1,940m right before the 2,000m ambush!)
+    this.roadsideCabin = createYetiCabinMesh();
+    this.roadsideCabin.group.visible = false;
+    this.group.add(this.roadsideCabin.group);
+
     // Falling alpine snow
     this.snowPositions = new Float32Array(this.snowCount * 3);
     for (let i = 0; i < this.snowCount; i++) {
@@ -314,6 +324,9 @@ export class WorldManager {
     for (let i = 0; i < this.liftChairs.length; i++) {
       this.liftChairs[i].localZ = -10 - i * 32;
     }
+
+    this.cabinPlacedForRun = false;
+    this.roadsideCabin.group.visible = false;
 
     this.nextStripZ = -26;
     // Pre-populate the initial visible mountain ahead of the player
@@ -813,6 +826,29 @@ export class WorldManager {
       }
     }
 
+    // Place the Yeti's cozy Snow Cabin right around 1,940m before the 2,000m ambush!
+    const playerDist = this.terrain.getDistanceMeters(playerZ);
+    if (!this.cabinPlacedForRun && this.mode !== 'yeti' && playerDist >= 1760) {
+      this.cabinPlacedForRun = true;
+      const distAhead = Math.max(40, 1940 - playerDist);
+      this.cabinLocalZ = playerZ - distAhead;
+      this.cabinX = playerX + (Math.random() < 0.5 ? -15 : 15);
+      const cy = this.terrain.getHeightAt(this.cabinX, this.cabinLocalZ);
+      this.roadsideCabin.group.position.set(this.cabinX, cy - 0.3, this.cabinLocalZ);
+      this.roadsideCabin.group.rotation.y = this.cabinX < playerX ? 0.35 : -0.35;
+      this.roadsideCabin.group.visible = true;
+    }
+    if (this.roadsideCabin.group.visible) {
+      this.roadsideCabin.smokePuffs.forEach((puff, i) => {
+        const cycle = (time * 0.7 + i * 0.33) % 1;
+        puff.position.set(1.65 + Math.sin(time * 2 + i) * 0.25, 6.1 + cycle * 2.8, 0.8 + cycle * 0.4);
+        puff.scale.setScalar(0.55 + cycle * 0.9);
+      });
+      if (this.cabinLocalZ > playerZ + 45) {
+        this.roadsideCabin.group.visible = false;
+      }
+    }
+
     // Falling snow wrapped around player
     const snowPos = this.snowPositions;
     const halfBox = 44;
@@ -884,6 +920,11 @@ export class WorldManager {
     }
     this.syncLiftPylonMeshes();
 
+    if (this.roadsideCabin.group.visible) {
+      this.cabinLocalZ += deltaZ;
+      this.roadsideCabin.group.position.z += deltaZ;
+      this.roadsideCabin.group.position.y += deltaY;
+    }
     for (const chair of this.liftChairs) {
       chair.localZ += deltaZ;
     }

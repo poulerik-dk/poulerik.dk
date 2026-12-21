@@ -553,4 +553,165 @@ export class AudioEngine {
       });
     }
   }
+
+  /**
+   * Comedic Yeti snow-sneeze ("aaah... ATJUU!")
+   */
+  public playYetiSneeze(pan = 0): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Quick inhale windup ("aah-")
+    this.playYetiSyllable({
+      startTime: now,
+      duration: 0.16,
+      pitchStart: 130,
+      pitchEnd: 210,
+      f1Start: 520,
+      f1End: 780,
+      f2Start: 1050,
+      f2End: 1450,
+      volume: 0.12,
+      gravelHz: 22,
+      pan,
+    });
+
+    // Explosive sneeze ("TJUU!")
+    if (this.noiseBuffer) {
+      const t = now + 0.17;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2200, t);
+      filter.frequency.exponentialRampToValueAtTime(480, t + 0.28);
+      filter.Q.value = 1.6;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.24, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      src.connect(filter);
+      filter.connect(gain);
+      this.connectOutput(gain, pan);
+      src.start(t);
+      src.stop(t + 0.32);
+    }
+
+    this.playYetiSyllable({
+      startTime: now + 0.18,
+      duration: 0.22,
+      pitchStart: 195,
+      pitchEnd: 88,
+      f1Start: 760,
+      f1End: 380,
+      f2Start: 1500,
+      f2End: 780,
+      volume: 0.18,
+      gravelHz: 28,
+      pan,
+    });
+  }
+
+  /**
+   * Muffled stubbed-toe yelp ("AV!") when kicking a boulder
+   */
+  public playYetiOuch(pan = 0): void {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.playYetiSyllable({
+      startTime: now,
+      duration: 0.28,
+      pitchStart: 225,
+      pitchEnd: 138,
+      f1Start: 780,
+      f1End: 520,
+      f2Start: 1480,
+      f2End: 980,
+      volume: 0.21,
+      gravelHz: 34,
+      pan,
+    });
+  }
+
+  /**
+   * Breathless disappointed sigh ("puuuha... øøøv...") when outrun or going hungry
+   */
+  public playYetiSigh(pan = 0): void {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.playYetiSyllable({
+      startTime: now,
+      duration: 0.72,
+      pitchStart: 118,
+      pitchEnd: 62,
+      f1Start: 520,
+      f1End: 290,
+      f2Start: 960,
+      f2End: 620,
+      volume: 0.18,
+      gravelHz: 18,
+      pan,
+    });
+  }
+
+  /**
+   * Tiny pitiful baby-Yeti squeak when knocked over in the intro cinematic!
+   */
+  public playBabyWhimper(pan = 0): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(820, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(390, now + 0.36);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(gain);
+    this.connectOutput(gain, pan);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  /**
+   * Hollow hungry stomach grumble when the Snemand hasn't eaten!
+   */
+  public playTummyRumble(): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(68, now);
+    osc.frequency.linearRampToValueAtTime(48, now + 0.65);
+
+    lfo.frequency.setValueAtTime(14, now);
+    lfoGain.gain.setValueAtTime(12, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    filter.type = 'lowpass';
+    filter.frequency.value = 180;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.75);
+    lfo.stop(now + 0.75);
+  }
 }

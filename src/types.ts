@@ -1,6 +1,6 @@
 export type GameMode = 'freestyle' | 'slalom' | 'tree_slalom' | 'yeti';
 export type CameraMode = 'third' | 'first';
-export type RunPhase = 'ready' | 'skiing' | 'crashed' | 'eaten' | 'finished';
+export type RunPhase = 'intro' | 'ready' | 'skiing' | 'crashed' | 'eaten' | 'finished';
 
 export type ObstacleKind =
   | 'tree_small'
@@ -44,6 +44,7 @@ export interface SlalomGate {
 
 export interface HudSnapshot {
   phase: RunPhase;
+  introPlaying: boolean;
   mode: GameMode;
   cameraMode: CameraMode;
   distance: number; // meters traveled downhill

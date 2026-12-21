@@ -12,6 +12,7 @@ const game = new SkiFreeGame(canvas, {
 });
 
 hud = new HudController(game);
+hud.update(game.buildSnapshot());
 game.startLoop();
 
 (window as unknown as { __skifree?: SkiFreeGame }).__skifree = game;
