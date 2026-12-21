@@ -257,7 +257,7 @@ export function createVoxelDog(): { group: THREE.Group; tail: THREE.Mesh } {
 /**
  * Chunky voxel Rival Snowboarder / NPC Skier cruising (or fleeing!) across the slope
  */
-const RIVAL_PALETTES = [
+export const RIVAL_PALETTES = [
   { jacket: 0x1d7dfa, beanie: 0xe63946, ski: 0xe63946 },
   { jacket: 0xf97316, beanie: 0x14b8a6, ski: 0x06b6d4 },
   { jacket: 0x8b5cf6, beanie: 0xfacc15, ski: 0xf43f5e },
@@ -294,6 +294,36 @@ export function createVoxelRival(isSnowboarder: boolean, paletteIndex = 0): THRE
   }
 
   group.add(buildVoxelMesh(boxes));
+  return group;
+}
+
+/**
+ * Wriggling captured skier prop held in Snemand's claws during the feast animation!
+ */
+export function createCapturedSkierProp(paletteIndex = 0): THREE.Group {
+  const group = new THREE.Group();
+  const pal = RIVAL_PALETTES[paletteIndex % RIVAL_PALETTES.length];
+  const mesh = buildVoxelMesh(
+    [
+      // Flailing ski boots & legs
+      { x: -0.18, y: -0.34, z: 0.05, w: 0.22, h: 0.52, d: 0.24, color: 0x1e293b },
+      { x: 0.18, y: -0.34, z: -0.05, w: 0.22, h: 0.52, d: 0.24, color: 0x1e293b },
+      // Skis sticking out comically
+      { x: -0.22, y: -0.6, z: 0.05, w: 0.14, h: 0.08, d: 1.25, color: pal.ski },
+      { x: 0.22, y: -0.6, z: -0.05, w: 0.14, h: 0.08, d: 1.25, color: pal.ski },
+      // Colorful ski jacket
+      { x: 0, y: 0.14, z: 0, w: 0.62, h: 0.58, d: 0.38, color: pal.jacket },
+      // Arms flailing upward in panic!
+      { x: -0.44, y: 0.36, z: 0, w: 0.24, h: 0.44, d: 0.22, color: pal.jacket },
+      { x: 0.44, y: 0.36, z: 0, w: 0.24, h: 0.44, d: 0.22, color: pal.jacket },
+      // Terrified head + goggles + beanie
+      { x: 0, y: 0.64, z: 0, w: 0.42, h: 0.4, d: 0.4, color: 0xffd1aa },
+      { x: 0, y: 0.68, z: -0.19, w: 0.38, h: 0.13, d: 0.09, color: 0x0f172a },
+      { x: 0, y: 0.88, z: 0, w: 0.46, h: 0.2, d: 0.44, color: pal.beanie },
+    ],
+    false
+  );
+  group.add(mesh);
   return group;
 }
 

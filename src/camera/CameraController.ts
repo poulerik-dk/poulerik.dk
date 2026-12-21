@@ -171,22 +171,33 @@ export class CameraController {
     const t = this.advanceFpBlend(dt);
     playerYeti.setFirstPersonVisibility(t > 0.65, true);
 
-    // 1. Third-Person Monster Chase Rig (slightly taller/wider to show off the big Yeti!)
-    const chaseOffsetX = Math.sin(playerYeti.carveAngle) * -1.6;
-    this.thirdPos.set(
-      playerYeti.x + chaseOffsetX,
-      playerYeti.y + 9.8 - playerYeti.heightAboveGround * 0.2,
-      playerYeti.z + 15.2
-    );
-    this.thirdLook.set(
-      playerYeti.x + Math.sin(playerYeti.carveAngle) * 5.0,
-      playerYeti.y - 3.2 - playerYeti.heightAboveGround * 0.18,
-      playerYeti.z - 20.0
-    );
+    // 1. Third-Person Monster Chase Rig — swings around to a front-3/4 feast close-up when eating/mocking!
+    if (playerYeti.feasting) {
+      const orbit = Math.sin(playerYeti.feastElapsed * 1.1) * 1.1;
+      const zoomOut = aspect < 1 ? 1.24 : 1.0;
+      this.thirdPos.set(
+        playerYeti.x + (3.4 + orbit) * zoomOut,
+        playerYeti.y + 3.4 * zoomOut,
+        playerYeti.z - 8.6 * zoomOut
+      );
+      this.thirdLook.set(playerYeti.x, playerYeti.y + 2.05, playerYeti.z);
+    } else {
+      const chaseOffsetX = Math.sin(playerYeti.carveAngle) * -1.6;
+      this.thirdPos.set(
+        playerYeti.x + chaseOffsetX,
+        playerYeti.y + 9.8 - playerYeti.heightAboveGround * 0.2,
+        playerYeti.z + 15.2
+      );
+      this.thirdLook.set(
+        playerYeti.x + Math.sin(playerYeti.carveAngle) * 5.0,
+        playerYeti.y - 3.2 - playerYeti.heightAboveGround * 0.18,
+        playerYeti.z - 20.0
+      );
+    }
 
     // 2. First-Person Towering Monster POV (2.5m eye height + comedic teabag/gloat bounce!)
     const strideBob =
-      !playerYeti.airborne && !playerYeti.gloating
+      !playerYeti.airborne && !playerYeti.gloating && !playerYeti.feasting
         ? Math.abs(Math.sin(playerYeti.z * 0.55)) * 0.14
         : 0;
     this.firstPos.set(
@@ -195,7 +206,7 @@ export class CameraController {
       playerYeti.z - 0.18
     );
 
-    const lookYaw = playerYeti.carveAngle * 0.72;
+    const lookYaw = playerYeti.feasting ? 0 : playerYeti.carveAngle * 0.72;
     const lookDist = 22;
     const lookPitchDrop = Math.tan(SLOPE_ANGLE_RAD) * lookDist + 3.2;
     this.firstLook.set(
@@ -204,7 +215,7 @@ export class CameraController {
       this.firstPos.z - Math.cos(lookYaw) * lookDist
     );
 
-    this.applyBlendedRig(dt, t, playerYeti.carveAngle, 0);
+    this.applyBlendedRig(dt, t, playerYeti.feasting ? 0 : playerYeti.carveAngle, 0);
   }
 
   private applyBlendedRig(dt: number, t: number, carveAngle: number, glanceBlend: number): void {

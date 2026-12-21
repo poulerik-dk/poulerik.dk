@@ -162,6 +162,7 @@ body {
 
 /* Classic SkiFree top-right telemetry box */
 .telemetry-card {
+  position: relative;
   background: var(--surface-strong);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -171,6 +172,16 @@ body {
   min-width: 142px;
   box-shadow: 3px 3px 0 rgba(15, 34, 56, 0.22);
   font-family: var(--font-mono);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.telemetry-card.feast-paused {
+  border-color: var(--good);
+  box-shadow: 0 0 0 3px rgba(22, 138, 76, 0.24), 3px 3px 0 rgba(15, 34, 56, 0.22);
+}
+
+.telemetry-card.feast-paused #hud-time {
+  color: var(--good);
 }
 
 .tele-row {
@@ -180,6 +191,62 @@ body {
   gap: 14px;
   font-size: 0.76rem;
   line-height: 1.42;
+}
+
+.tele-row-time {
+  position: relative;
+}
+
+.time-bonus-pop {
+  position: absolute;
+  right: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%) scale(0.7);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: #16a34a;
+  color: #ffffff;
+  font-family: var(--font-pixel);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 2.5px 2.5px 0 rgba(15, 34, 56, 0.26);
+}
+
+.time-bonus-pop.mock-bonus {
+  background: #facc15;
+  color: #422006;
+}
+
+.time-bonus-pop.show {
+  animation: timeBonusPop 2.25s cubic-bezier(0.2, 1.25, 0.35, 1) forwards;
+}
+
+@keyframes timeBonusPop {
+  0% {
+    opacity: 0;
+    transform: translate(12px, -20%) scale(0.65);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(0, -55%) scale(1.14);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(0, -52%) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(0, -68%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-4px, -110%) scale(0.92);
+  }
 }
 
 .tele-label {
@@ -664,6 +731,25 @@ body {
   background: #fde047;
   color: #713f12;
   border-color: #a16207;
+}
+
+.gloat-pad.mock-invite {
+  background: linear-gradient(135deg, #fef08a, #facc15);
+  color: #422006;
+  border-color: var(--ink);
+  animation: mockInvitePulse 0.62s ease-in-out infinite;
+}
+
+@keyframes mockInvitePulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.72), 3px 3px 0 rgba(15, 34, 56, 0.25);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.06);
+    box-shadow: 0 0 0 8px rgba(250, 204, 21, 0), 4px 6px 0 rgba(15, 34, 56, 0.28);
+  }
 }
 
 .jump-pad.trick-ready {

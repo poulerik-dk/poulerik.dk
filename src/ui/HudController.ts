@@ -6,8 +6,10 @@ function formatDaSeconds(sec: number): string {
 }
 
 export class HudController {
+  private readonly telemetryCard = document.getElementById('telemetry-card')!;
   private readonly distEl = document.getElementById('hud-dist')!;
   private readonly timeEl = document.getElementById('hud-time')!;
+  private readonly timeBonusEl = document.getElementById('hud-time-bonus')!;
   private readonly speedEl = document.getElementById('hud-speed')!;
   private readonly metricLabelEl = document.getElementById('hud-metric-label')!;
   private readonly metricEl = document.getElementById('hud-metric')!;
@@ -49,11 +51,12 @@ export class HudController {
   private readonly jumpPad = document.getElementById('btn-jump')!;
   private readonly jumpPadLabel = document.getElementById('jump-pad-label')!;
   private readonly gloatPad = document.getElementById('btn-gloat')!;
+  private readonly gloatPadLabel = document.querySelector<HTMLElement>('#btn-gloat .pad-label')!;
   private readonly boostPad = document.getElementById('btn-boost')!;
   private readonly footerHint = document.getElementById('footer-hint')!;
 
   private lastMetricVal = 0;
-  private lastCaughtVal = 0;
+  private lastTimeBonusSeq = 0;
 
   constructor(private readonly game: SkiFreeGame) {
     this.bindControls();
@@ -177,8 +180,9 @@ export class HudController {
     this.timeEl.textContent = formatDaSeconds(snap.time);
     this.speedEl.textContent = `${snap.speedKmh}`;
 
-    const lowYetiTime = snap.mode === 'yeti' && snap.phase === 'skiing' && snap.time <= 10;
+    const lowYetiTime = snap.mode === 'yeti' && snap.phase === 'skiing' && !snap.feasting && snap.time <= 10;
     this.timeEl.classList.toggle('urgent', lowYetiTime);
+    this.telemetryCard.classList.toggle('feast-paused', snap.feasting);
 
     let currentMetric = 0;
     if (snap.mode === 'freestyle') {
@@ -198,11 +202,14 @@ export class HudController {
     if (currentMetric > this.lastMetricVal && snap.phase === 'skiing') {
       this.triggerPop(this.metricEl, 'pop');
     }
-    if (snap.mode === 'yeti' && snap.skiersCaught > this.lastCaughtVal && snap.phase === 'skiing') {
+    if (snap.timeBonusSeq > this.lastTimeBonusSeq && snap.timeBonusLabel) {
+      this.timeBonusEl.textContent = snap.timeBonusLabel;
+      this.timeBonusEl.classList.toggle('mock-bonus', snap.timeBonusLabel.includes('HÅN'));
+      this.triggerPop(this.timeBonusEl, 'show');
       this.triggerPop(this.timeEl, 'bonus-flash');
     }
     this.lastMetricVal = currentMetric;
-    this.lastCaughtVal = snap.skiersCaught;
+    this.lastTimeBonusSeq = snap.timeBonusSeq;
 
     this.cameraLabelEl.textContent = snap.cameraMode === 'first' ? '1.' : '3.';
     this.cameraBtn.classList.toggle('chip-active', snap.cameraMode === 'first');
@@ -212,6 +219,8 @@ export class HudController {
       this.jumpPad.classList.toggle('trick-ready', snap.airborne);
       this.gloatPad.hidden = false;
       this.gloatPad.classList.toggle('gloating', snap.gloating);
+      this.gloatPad.classList.toggle('mock-invite', snap.feasting && !snap.feastMocked);
+      this.gloatPadLabel.textContent = snap.feasting && !snap.feastMocked ? 'HÅN +1s' : 'HÅN';
       this.footerHint.textContent = this.game.input.isTouchDevice
         ? 'Træk for at styre · Tryk SPRING · Hold HÅN / FART'
         : 'V: 1./3. pers · Space: spring · T: hån/teabag · F: fart';
@@ -219,7 +228,8 @@ export class HudController {
       this.jumpPadLabel.textContent = snap.airborne ? 'TRICK!' : 'HOP';
       this.jumpPad.classList.toggle('trick-ready', snap.airborne);
       this.gloatPad.hidden = true;
-      this.gloatPad.classList.remove('gloating');
+      this.gloatPad.classList.remove('gloating', 'mock-invite');
+      this.gloatPadLabel.textContent = 'HÅN';
       this.footerHint.textContent = this.game.input.isTouchDevice
         ? 'Træk for at styre · Tryk HOP/TRICK · Hold FART'
         : 'V: 1./3. pers · F: fart · Space: hop/trick';

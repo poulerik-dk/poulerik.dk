@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { InputState } from '../engine/InputManager';
 import { buildVoxelMesh } from '../engine/VoxelBuilder';
 import { SLOPE_ANGLE_RAD, Terrain } from '../world/Terrain';
+import { createCapturedSkierProp, RIVAL_PALETTES } from '../world/VoxelAssets';
 import { WorldManager } from '../world/WorldManager';
 
 interface SonicRing {
@@ -38,6 +39,17 @@ export class PlayerYeti {
   public gloating = false;
   public cameraBobOffset = 0; // vertical 1st-person crouch/hop offset during teabagging & gloating!
 
+  // Animated skier-eating feast + mock opportunity window
+  public feasting = false;
+  public feastElapsed = 0;
+  public feastDuration = 2.45;
+  public feastMocked = false;
+  private feastPaletteIdx = 0;
+  private feastChomp1Played = false;
+  private feastChomp2Played = false;
+  private feastSwallowBurstPlayed = false;
+  private feastMockBonusGranted = false;
+
   // Articulated 3rd-person joints
   private readonly torso = new THREE.Group();
   private readonly head = new THREE.Group();
@@ -46,6 +58,12 @@ export class PlayerYeti {
   private readonly rightArm = new THREE.Group();
   private readonly leftLeg = new THREE.Group();
   private readonly rightLeg = new THREE.Group();
+
+  // Captured wriggling skier props (matching the caught skier's colors!) for 3P & 1P feast
+  private readonly capturedSkierHolder = new THREE.Group();
+  private readonly capturedSkierProps: THREE.Group[] = [];
+  private readonly fpCapturedHolder = new THREE.Group();
+  private readonly fpCapturedProps: THREE.Group[] = [];
 
   // 1st-person shaggy Yeti arms & claws
   private readonly fpLeftClaw: THREE.Mesh;
@@ -147,6 +165,16 @@ export class PlayerYeti {
     this.rightArm.add(buildArm(1, 0xeab308));
     this.torso.add(this.leftArm, this.rightArm);
 
+    // 3rd-person captured wriggling skier holder (one pooled prop per palette)
+    for (let i = 0; i < RIVAL_PALETTES.length; i++) {
+      const prop = createCapturedSkierProp(i);
+      prop.visible = false;
+      this.capturedSkierHolder.add(prop);
+      this.capturedSkierProps.push(prop);
+    }
+    this.capturedSkierHolder.visible = false;
+    this.torso.add(this.capturedSkierHolder);
+
     const buildLeg = (): THREE.Mesh =>
       buildVoxelMesh([
         { x: 0, y: -0.48, z: 0, w: 0.52, h: 1.0, d: 0.52, color: furDark },
@@ -190,7 +218,16 @@ export class PlayerYeti {
     this.fpRightClaw.position.set(0.74, -0.56, -0.56);
     this.fpRightClaw.rotation.set(0.18, 0.22, 0.14);
 
-    this.fpClawsGroup.add(this.fpLeftClaw, this.fpRightClaw);
+    // 1st-person scooped captured skier prop (lifted right toward mouth!)
+    for (let i = 0; i < RIVAL_PALETTES.length; i++) {
+      const prop = createCapturedSkierProp(i);
+      prop.visible = false;
+      this.fpCapturedHolder.add(prop);
+      this.fpCapturedProps.push(prop);
+    }
+    this.fpCapturedHolder.visible = false;
+
+    this.fpClawsGroup.add(this.fpLeftClaw, this.fpRightClaw, this.fpCapturedHolder);
     this.fpClawsGroup.visible = false;
 
     // 3. Pooled 3D sonic shockwave rings for pounce landings & skier snatches
@@ -268,6 +305,16 @@ export class PlayerYeti {
     this.boosting = false;
     this.gloating = false;
     this.cameraBobOffset = 0;
+    this.feasting = false;
+    this.feastElapsed = 0;
+    this.feastDuration = 2.45;
+    this.feastMocked = false;
+    this.feastChomp1Played = false;
+    this.feastChomp2Played = false;
+    this.feastSwallowBurstPlayed = false;
+    this.feastMockBonusGranted = false;
+    this.capturedSkierHolder.visible = false;
+    this.fpCapturedHolder.visible = false;
     this.stridePhase = 0;
     this.lastFootstepHalf = 0;
     this.chompAnimTimer = 0;
@@ -304,14 +351,259 @@ export class PlayerYeti {
     this.fpClawsGroup.visible = isFirstPerson;
   }
 
-  public triggerChomp(): void {
-    this.chompAnimTimer = 0.55;
-    this.autoGloatTimer = 0.85;
-    this.emitSonicRing(0xfacc15, 8.8, 0.56);
+  /**
+   * Begins the paused animated skier-eating feast + mock opportunity window!
+   */
+  public startFeast(paletteIndex: number, terrain: Terrain): void {
+    this.feasting = true;
+    this.feastElapsed = 0;
+    this.feastDuration = 2.55;
+    this.feastMocked = false;
+    this.feastChomp1Played = false;
+    this.feastChomp2Played = false;
+    this.feastSwallowBurstPlayed = false;
+    this.feastMockBonusGranted = false;
+    this.feastPaletteIdx = Math.abs(paletteIndex) % RIVAL_PALETTES.length;
+
+    // Plant feet firmly on the snow for the dramatic feast & teabagging!
+    this.heightAboveGround = 0;
+    this.airborne = false;
+    this.vy = 0;
+    this.boosting = false;
+    this.gloating = false;
+    this.stubToeTimer = 0;
+    this.gloatPhase = 0;
+    this.gloatLaughCooldown = 0;
+    this.y = terrain.getHeightAt(this.x, this.z);
+
+    for (let i = 0; i < this.capturedSkierProps.length; i++) {
+      const match = i === this.feastPaletteIdx;
+      this.capturedSkierProps[i].visible = match;
+      this.fpCapturedProps[i].visible = match;
+    }
+    this.capturedSkierHolder.visible = true;
+    this.fpCapturedHolder.visible = true;
+
+    this.emitSonicRing(0xfacc15, 9.2, 0.58);
+    this.syncFeastVisuals();
+  }
+
+  /**
+   * Advances the paused feast sequence:
+   * - 0.00s..1.08s: Hoists wriggling skier to jaws and chomps/swallows whole
+   * - 1.08s..2.55s: Opportunity to press/hold T (HÅN) for comedic teabagging, victory hops & +1s bonus!
+   */
+  public updateFeast(
+    dt: number,
+    input: InputState,
+    terrain: Terrain,
+    world: WorldManager,
+    callbacks: {
+      onChomp: () => void;
+      onSwallow: () => void;
+      onFeastMockBonus: () => void;
+      onGloatLaugh: () => void;
+      onFeastEnd: () => void;
+    }
+  ): void {
+    this.updateSonicRings(dt);
+    this.y = terrain.getHeightAt(this.x, this.z);
+    this.feastElapsed += dt;
+    this.gloatLaughCooldown = Math.max(0, this.gloatLaughCooldown - dt);
+
+    const t = this.feastElapsed;
+
+    // Crunchy chomps during the gulp
+    if (!this.feastChomp1Played && t >= 0.28) {
+      this.feastChomp1Played = true;
+      callbacks.onChomp();
+      const pal = RIVAL_PALETTES[this.feastPaletteIdx];
+      world.emitBurst(this.x, this.y + 2.4, this.z - 0.7, 10, pal.ski, 6, 7, 0.85);
+    }
+    if (!this.feastChomp2Played && t >= 0.76) {
+      this.feastChomp2Played = true;
+      callbacks.onChomp();
+      const pal = RIVAL_PALETTES[this.feastPaletteIdx];
+      world.emitBurst(this.x, this.y + 2.5, this.z - 0.6, 10, pal.beanie, 6, 6, 0.8);
+    }
+
+    // Swallowed whole!
+    if (!this.feastSwallowBurstPlayed && t >= 1.08) {
+      this.feastSwallowBurstPlayed = true;
+      this.capturedSkierHolder.visible = false;
+      this.fpCapturedHolder.visible = false;
+      this.emitSonicRing(0x22c55e, 8.6, 0.56);
+      world.emitBurst(this.x, this.y + 2.2, this.z - 0.5, 14, 0xfacc15, 7, 6, 0.9);
+      callbacks.onSwallow();
+    }
+
+    // Mock / Teabag opportunity! Pressing or holding T (HÅN) during the feast triggers jubilant mockery!
+    if (input.gloat) {
+      this.feastMocked = true;
+      if (!this.feastMockBonusGranted) {
+        this.feastMockBonusGranted = true;
+        this.gloatLaughCooldown = 0.95;
+        this.emitSonicRing(0xfacc15, 9.6, 0.6);
+        world.emitBurst(this.x, this.y + 2.6, this.z, 16, 0xfacc15, 8, 8, 1.0);
+        callbacks.onFeastMockBonus();
+      } else if (this.gloatLaughCooldown <= 0) {
+        this.gloatLaughCooldown = 0.95;
+        this.emitSonicRing(0xfacc15, 7.6, 0.48);
+        callbacks.onGloatLaugh();
+      }
+      // Holding HÅN slightly extends the mock celebration (up to 3.25s max)
+      if (t > this.feastDuration - 0.35 && this.feastDuration < 3.25) {
+        this.feastDuration = Math.min(3.25, this.feastDuration + dt * 0.9);
+      }
+    }
+
+    const activeMocking = t >= 1.08 && (input.gloat || this.feastMocked);
+    this.gloating = activeMocking;
+    if (activeMocking) {
+      this.gloatPhase += dt * 15.8;
+    }
+
+    this.syncFeastVisuals();
+
+    // Speedrunners can also leap right back into the hunt after swallowing by hitting Space or Boost
+    const earlyResume = t > 1.25 && !input.gloat && (input.jumpPressed || input.boost);
+    if (t >= this.feastDuration || earlyResume) {
+      this.feasting = false;
+      this.gloating = false;
+      this.cameraBobOffset = 0;
+      this.capturedSkierHolder.visible = false;
+      this.fpCapturedHolder.visible = false;
+      this.speed = 21.5;
+      callbacks.onFeastEnd();
+    }
+  }
+
+  private syncFeastVisuals(): void {
+    const t = this.feastElapsed;
+
+    if (t < 1.08) {
+      // Phase A: Hoist the wriggling skier right into Snemand's chomping jaws!
+      const p = Math.min(1, t / 1.08);
+      const chomp = Math.abs(Math.sin(t * 15.5));
+      const wiggle = Math.sin(t * 34);
+
+      this.cameraBobOffset = chomp * 0.14;
+      this.group.position.set(this.x, this.y, this.z);
+      this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.28, -this.carveAngle * 0.35, 0);
+      this.bodyGroup.position.y = 1.24;
+      this.torso.rotation.set(0.08 - p * 0.12, 0, Math.sin(t * 11) * 0.08);
+      this.head.rotation.set(-0.18 + chomp * 0.16, 0, 0);
+      this.leftLeg.rotation.set(0, 0, -0.08);
+      this.rightLeg.rotation.set(0, 0, 0.08);
+      // Both furry arms scoop the wriggling skier up toward the mouth
+      this.leftArm.rotation.set(-1.38 - p * 0.45, 0.42, 0.38);
+      this.rightArm.rotation.set(-1.38 - p * 0.45, -0.42, -0.38);
+      this.jaw.rotation.x = 0.18 + chomp * 0.72;
+
+      // 3rd-person captured skier lifts into mouth & shrinks as swallowed
+      const swallowScale = Math.max(0.05, 1 - Math.max(0, (p - 0.18) / 0.82));
+      this.capturedSkierHolder.visible = true;
+      this.capturedSkierHolder.scale.setScalar(swallowScale);
+      this.capturedSkierHolder.position.set(
+        wiggle * 0.09 * swallowScale,
+        1.48 + p * 0.32,
+        -1.08 + p * 0.62
+      );
+      this.capturedSkierHolder.rotation.set(0.25 + p * 0.4, Math.PI, wiggle * 0.32);
+
+      // 1st-person giant claws scoop the wriggling skier straight up toward the camera/mouth!
+      this.fpCapturedHolder.visible = true;
+      const fpScale = Math.max(0.08, 0.56 * swallowScale);
+      this.fpCapturedHolder.scale.setScalar(fpScale);
+      this.fpCapturedHolder.position.set(
+        wiggle * 0.04 * swallowScale,
+        -0.36 + p * 0.32 - chomp * 0.05,
+        -0.98 + p * 0.52
+      );
+      this.fpCapturedHolder.rotation.set(0.2, Math.PI, wiggle * 0.35);
+
+      this.fpLeftClaw.position.set(-0.56 + p * 0.14, -0.42 + p * 0.12, -0.62);
+      this.fpRightClaw.position.set(0.56 - p * 0.14, -0.42 + p * 0.12, -0.62);
+      this.fpLeftClaw.rotation.set(0.32 + chomp * 0.16, -0.42, -0.22);
+      this.fpRightClaw.rotation.set(0.32 + chomp * 0.16, 0.42, 0.22);
+      return;
+    }
+
+    // Phase B: Skier swallowed! Either jubilant teabagging/hopping mockery OR smug belly-pat awaiting HÅN!
+    this.capturedSkierHolder.visible = false;
+    this.fpCapturedHolder.visible = false;
+    const tAfter = t - 1.08;
+
+    if (this.feastMocked) {
+      // Full-throttle alternating comedic teabagging squats + joyful victory arm-waving hops!
+      const cycle = this.gloatPhase % (Math.PI * 3.6);
+      const isSquatBeat = cycle < Math.PI * 2.0;
+      if (isSquatBeat) {
+        const crouch = (1 - Math.cos(this.gloatPhase)) * 0.5;
+        this.cameraBobOffset = -crouch * 0.95;
+        this.group.position.set(this.x, this.y - crouch * 0.52, this.z);
+        this.bodyGroup.position.y = 1.24 - crouch * 0.24;
+        this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.28, -this.carveAngle * 0.25, 0);
+        this.torso.rotation.set(-0.2 - crouch * 0.32, 0, Math.sin(this.gloatPhase * 0.5) * 0.16);
+        this.head.rotation.set(0.08, 0, Math.sin(this.gloatPhase) * 0.12);
+        this.leftLeg.rotation.set(-crouch * 1.12, 0, -crouch * 0.44);
+        this.rightLeg.rotation.set(-crouch * 1.12, 0, crouch * 0.44);
+        this.leftArm.rotation.set(-2.35 + crouch * 0.9, 0, -0.55 - crouch * 0.26);
+        this.rightArm.rotation.set(-2.35 + crouch * 0.9, 0, 0.55 + crouch * 0.26);
+        this.jaw.rotation.x = 0.28 + crouch * 0.54;
+
+        this.fpLeftClaw.position.set(-0.68, -0.42 - crouch * 0.2, -0.58);
+        this.fpRightClaw.position.set(0.68, -0.42 - crouch * 0.2, -0.58);
+        this.fpLeftClaw.rotation.set(0.26 + crouch * 0.36, -0.2, -0.22);
+        this.fpRightClaw.rotation.set(0.26 + crouch * 0.36, 0.2, 0.22);
+      } else {
+        const hop = Math.abs(Math.sin(this.gloatPhase * 0.9));
+        this.cameraBobOffset = hop * 0.78;
+        this.group.position.set(this.x, this.y + hop * 1.28, this.z);
+        this.bodyGroup.position.y = 1.24;
+        this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.25, -this.carveAngle * 0.25, Math.sin(this.gloatPhase) * 0.14);
+        this.torso.rotation.set(0, 0, Math.sin(this.gloatPhase) * 0.16);
+        this.head.rotation.set(-0.1, 0, 0);
+        this.leftLeg.rotation.set(Math.sin(this.gloatPhase) * 0.38, 0, 0);
+        this.rightLeg.rotation.set(-Math.sin(this.gloatPhase) * 0.38, 0, 0);
+        this.leftArm.rotation.set(-2.78, 0, -0.5 + Math.sin(this.gloatPhase) * 0.46);
+        this.rightArm.rotation.set(-2.78, 0, 0.5 - Math.sin(this.gloatPhase) * 0.46);
+        this.jaw.rotation.x = 0.32 + hop * 0.48;
+
+        this.fpLeftClaw.position.set(-0.66, -0.3 + hop * 0.26, -0.62);
+        this.fpRightClaw.position.set(0.66, -0.3 + hop * 0.26, -0.62);
+        this.fpLeftClaw.rotation.set(0.46 + hop * 0.25, -0.28, -0.34);
+        this.fpRightClaw.rotation.set(0.46 + hop * 0.25, 0.28, 0.34);
+      }
+    } else {
+      // Satisfied smug grin & happy little bounce inviting player to tap/hold T (HÅN)!
+      const pat = Math.sin(tAfter * 11);
+      const bounce = Math.abs(Math.sin(tAfter * 7.5)) * 0.36;
+      this.cameraBobOffset = bounce * 0.4;
+      this.group.position.set(this.x, this.y + bounce, this.z);
+      this.bodyGroup.position.y = 1.24;
+      this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.28, -this.carveAngle * 0.25, 0);
+      this.torso.rotation.set(-0.08, 0, pat * 0.08);
+      this.head.rotation.set(-0.1, pat * 0.12, 0);
+      this.leftLeg.rotation.set(0, 0, -0.1);
+      this.rightLeg.rotation.set(0, 0, 0.1);
+      // One hand pats full belly, other arm waves cheerfully!
+      this.leftArm.rotation.set(-1.18 + pat * 0.16, 0.52, -0.26);
+      this.rightArm.rotation.set(-2.45, 0, 0.45 + pat * 0.32);
+      this.jaw.rotation.x = 0.38 + Math.abs(pat) * 0.24;
+
+      this.fpLeftClaw.position.set(-0.7, -0.48 + pat * 0.06, -0.58);
+      this.fpRightClaw.position.set(0.7, -0.38 + bounce * 0.18, -0.6);
+      this.fpLeftClaw.rotation.set(0.24, -0.28, -0.18);
+      this.fpRightClaw.rotation.set(0.36, 0.26, 0.24);
+    }
   }
 
   public enterSadHungryPose(): void {
     this.sadEnding = true;
+    this.feasting = false;
+    this.capturedSkierHolder.visible = false;
+    this.fpCapturedHolder.visible = false;
     this.speed = 0;
     this.gloating = false;
     this.boosting = false;

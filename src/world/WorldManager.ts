@@ -38,6 +38,7 @@ interface RivalNpc {
   hitCooldown: number;
   screamCooldown: number;
   isSnowboarder: boolean;
+  paletteIndex: number;
 }
 
 interface SprayParticle {
@@ -199,6 +200,7 @@ export class WorldManager {
         hitCooldown: 0,
         screamCooldown: 0,
         isSnowboarder,
+        paletteIndex: i,
       });
     }
 
@@ -696,7 +698,8 @@ export class WorldManager {
     playerY: number,
     playerZ: number,
     time: number,
-    onSkierScream?: (pan: number) => void
+    onSkierScream?: (pan: number) => void,
+    pauseNpcs = false
   ): void {
     // Recycle obstacles behind camera (+35m uphill)
     let dirtyPools = new Set<ObstacleKind>();
@@ -735,7 +738,9 @@ export class WorldManager {
     // Animate moving overhead ski lift chairs
     for (const chair of this.liftChairs) {
       // Left side goes uphill (+Z), right side goes downhill (-Z)
-      chair.localZ += (chair.side < 0 ? 5.5 : -5.5) * dt;
+      if (!pauseNpcs) {
+        chair.localZ += (chair.side < 0 ? 5.5 : -5.5) * dt;
+      }
       if (chair.localZ > playerZ + 55) chair.localZ -= 256;
       if (chair.localZ < playerZ - 210) chair.localZ += 256;
       const cx = this.liftLineX + chair.side;
@@ -745,25 +750,31 @@ export class WorldManager {
     }
 
     // Update wandering dogs
-    for (const dog of this.dogs) {
-      if (!dog.active) continue;
-      dog.hitCooldown = Math.max(0, dog.hitCooldown - dt);
-      dog.x += dog.vx * dt;
-      dog.phase += dt * 14;
-      const dy = this.terrain.getHeightAt(dog.x, dog.z);
-      dog.group.position.set(dog.x, dy + Math.abs(Math.sin(dog.phase)) * 0.18, dog.z);
-      dog.tail.rotation.z = Math.sin(dog.phase * 1.5) * 0.45;
-      if (dog.z > playerZ + 32 || Math.abs(dog.x - playerX) > 75) {
-        dog.active = false;
-        dog.group.visible = false;
+    if (!pauseNpcs) {
+      for (const dog of this.dogs) {
+        if (!dog.active) continue;
+        dog.hitCooldown = Math.max(0, dog.hitCooldown - dt);
+        dog.x += dog.vx * dt;
+        dog.phase += dt * 14;
+        const dy = this.terrain.getHeightAt(dog.x, dog.z);
+        dog.group.position.set(dog.x, dy + Math.abs(Math.sin(dog.phase)) * 0.18, dog.z);
+        dog.tail.rotation.z = Math.sin(dog.phase * 1.5) * 0.45;
+        if (dog.z > playerZ + 32 || Math.abs(dog.x - playerX) > 75) {
+          dog.active = false;
+          dog.group.visible = false;
+        }
       }
     }
 
-    // Update rival / prey skiers & snowboarders
+    // Update rival / prey skiers & snowboarders (frozen in terror during Snemand's feast!)
     let activeRivals = 0;
     let screamedThisFrame = false;
     for (const rival of this.rivals) {
       if (!rival.active) continue;
+      if (pauseNpcs) {
+        activeRivals++;
+        continue;
+      }
       rival.hitCooldown = Math.max(0, rival.hitCooldown - dt);
       rival.screamCooldown = Math.max(0, rival.screamCooldown - dt);
 
