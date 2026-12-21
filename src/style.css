@@ -520,8 +520,13 @@ body {
   font-size: 0.78rem;
 }
 
+.action-pad[hidden] {
+  display: none;
+}
+
 .action-pad.pressed,
-.action-pad.boosting {
+.action-pad.boosting,
+.action-pad.gloating {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 rgba(15, 34, 56, 0.25);
 }
@@ -531,6 +536,13 @@ body {
   background: #ef4444;
   color: #ffffff;
   border-color: #7f1d1d;
+}
+
+.gloat-pad.gloating,
+.gloat-pad.pressed {
+  background: #fde047;
+  color: #713f12;
+  border-color: #a16207;
 }
 
 .jump-pad.trick-ready {

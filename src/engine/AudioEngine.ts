@@ -473,4 +473,84 @@ export class AudioEngine {
       osc.stop(t + 0.13);
     }
   }
+
+  /**
+   * Comedic formant-filtered skier panic scream ("AAAHHH!!") or abrupt captured yelp!
+   */
+  public playSkierScream(pan = 0, isCaptured = false): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const dur = isCaptured ? 0.28 : 0.48 + Math.random() * 0.22;
+    // Randomized voice register so different fleeing skiers sound distinct
+    const voiceBase = 480 + Math.random() * 290;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(voiceBase * 0.86, now);
+    osc.frequency.exponentialRampToValueAtTime(voiceBase * (isCaptured ? 1.48 : 1.24), now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(
+      voiceBase * (isCaptured ? 1.15 : 0.72),
+      now + dur
+    );
+
+    // Terror vibrato
+    const vib = ctx.createOscillator();
+    const vibGain = ctx.createGain();
+    vib.frequency.setValueAtTime(20 + Math.random() * 8, now);
+    vibGain.gain.setValueAtTime(isCaptured ? 36 : 26, now);
+    vib.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
+    // Open-mouth "AAAH!" vowel formant filter
+    const formant = ctx.createBiquadFilter();
+    formant.type = 'bandpass';
+    formant.frequency.setValueAtTime(1100 + Math.random() * 450, now);
+    formant.Q.value = 2.6;
+
+    const gain = ctx.createGain();
+    const peak = isCaptured ? 0.17 : 0.12;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.03);
+    gain.gain.setValueAtTime(peak * 0.88, now + dur * 0.72);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    osc.connect(formant);
+    formant.connect(gain);
+    this.connectOutput(gain, pan);
+
+    osc.start(now);
+    vib.start(now);
+    osc.stop(now + dur + 0.02);
+    vib.stop(now + dur + 0.02);
+  }
+
+  /**
+   * Bouncy, smug mocking Yeti gloat laugh ("HØH-HØH-HØH-HAA!") while teabagging & jumping!
+   */
+  public playYetiGloatLaugh(pan = 0): void {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const beats = [
+      { offset: 0.0, dur: 0.13, p0: 156, p1: 128 },
+      { offset: 0.15, dur: 0.13, p0: 168, p1: 136 },
+      { offset: 0.3, dur: 0.13, p0: 152, p1: 122 },
+      { offset: 0.45, dur: 0.24, p0: 176, p1: 105 },
+    ];
+    for (const b of beats) {
+      this.playYetiSyllable({
+        startTime: now + b.offset,
+        duration: b.dur,
+        pitchStart: b.p0,
+        pitchEnd: b.p1,
+        f1Start: 640,
+        f1End: 520,
+        f2Start: 1320,
+        f2End: 1080,
+        volume: 0.22,
+        gravelHz: 30,
+        pan,
+      });
+    }
+  }
 }

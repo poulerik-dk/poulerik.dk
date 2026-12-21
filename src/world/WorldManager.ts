@@ -35,6 +35,7 @@ interface RivalNpc {
   vz: number;
   active: boolean;
   hitCooldown: number;
+  screamCooldown: number;
   isSnowboarder: boolean;
 }
 
@@ -191,6 +192,7 @@ export class WorldManager {
         vz: -14,
         active: false,
         hitCooldown: 0,
+        screamCooldown: 0,
         isSnowboarder,
       });
     }
@@ -675,7 +677,14 @@ export class WorldManager {
     this.liftPylonMesh.instanceMatrix.needsUpdate = true;
   }
 
-  public update(dt: number, playerX: number, playerY: number, playerZ: number, time: number): void {
+  public update(
+    dt: number,
+    playerX: number,
+    playerY: number,
+    playerZ: number,
+    time: number,
+    onSkierScream?: (pan: number) => void
+  ): void {
     // Recycle obstacles behind camera (+35m uphill)
     let dirtyPools = new Set<ObstacleKind>();
     const kept: ObstacleInstance[] = [];
@@ -739,23 +748,33 @@ export class WorldManager {
 
     // Update rival / prey skiers & snowboarders
     let activeRivals = 0;
+    let screamedThisFrame = false;
     for (const rival of this.rivals) {
       if (!rival.active) continue;
       rival.hitCooldown = Math.max(0, rival.hitCooldown - dt);
+      rival.screamCooldown = Math.max(0, rival.screamCooldown - dt);
 
       let lateralVel = rival.vx * 0.35 + Math.sin(time * 1.8 + rival.z * 0.05) * 6.5;
       let forwardVel = rival.vz;
+      let panic = 0;
 
       if (this.mode === 'yeti') {
-        // Skiers panic & weave away when Den afskyelige snemand closes in!
+        // Skiers panic, wobble in terror, and scream when Den afskyelige snemand closes in!
         const dx = rival.x - playerX;
         const dz = rival.z - playerZ;
         const dist = Math.hypot(dx, dz);
         if (dist < 26 && dist > 0.1) {
           const fleeDir = dx >= 0 ? 1 : -1;
-          const panic = 1 - dist / 26;
+          panic = 1 - dist / 26;
           lateralVel += fleeDir * (5.5 + panic * 9.5);
           forwardVel -= panic * 4.2;
+
+          if (dist < 20 && rival.screamCooldown <= 0 && !screamedThisFrame) {
+            rival.screamCooldown = 2.8 + Math.random() * 2.4;
+            screamedThisFrame = true;
+            const pan = Math.max(-0.85, Math.min(0.85, dx / 18));
+            onSkierScream?.(pan);
+          }
         }
       }
 
@@ -772,9 +791,11 @@ export class WorldManager {
       }
 
       const ry = this.terrain.getHeightAt(rival.x, rival.z);
-      rival.group.position.set(rival.x, ry, rival.z);
+      const panicHop = panic > 0.2 ? Math.abs(Math.sin(time * 22 + rival.x)) * panic * 0.22 : 0;
+      rival.group.position.set(rival.x, ry + panicHop, rival.z);
       const angle = Math.atan2(lateralVel, -forwardVel);
-      rival.group.rotation.set(SLOPE_ANGLE_RAD * 0.4, -angle, -angle * 0.25);
+      const terrorWobble = panic > 0.15 ? Math.sin(time * 28 + rival.z) * panic * 0.34 : 0;
+      rival.group.rotation.set(SLOPE_ANGLE_RAD * 0.4, -angle, -angle * 0.25 + terrorWobble);
 
       if (rival.z > playerZ + 28 || rival.z < playerZ - 210) {
         rival.active = false;

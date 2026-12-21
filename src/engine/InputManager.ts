@@ -2,8 +2,9 @@ export interface InputState {
   steer: number; // -1 (hard left) .. +1 (hard right)
   brake: boolean; // braking / snowplow (W / ArrowUp)
   boost: boolean; // Fast mode (F / Shift / Boost button)
-  jumpPressed: boolean; // edge-triggered jump or mid-air trick
+  jumpPressed: boolean; // edge-triggered jump, mid-air trick, or Yeti pounce
   glanceBack: boolean; // hold B or Look Back button in 1st person
+  gloat: boolean; // hold T/E or HÅN button to gloat/teabag as the Yeti
 }
 
 export class InputManager {
@@ -22,6 +23,7 @@ export class InputManager {
   // Virtual HUD button holds
   private uiBoostHeld = false;
   private uiGlanceHeld = false;
+  private uiGloatHeld = false;
   private queuedJump = false;
 
   // Optional mobile tilt steering
@@ -224,6 +226,11 @@ export class InputManager {
     this.uiGlanceHeld = held;
   }
 
+  public setUiGloat(held: boolean): void {
+    this.onAnyInteract?.();
+    this.uiGloatHeld = held;
+  }
+
   public triggerUiJump(): void {
     this.onAnyInteract?.();
     this.queuedJump = true;
@@ -256,6 +263,7 @@ export class InputManager {
       this.keys.has('KeyS');
 
     const glanceBack = this.uiGlanceHeld || this.keys.has('KeyB');
+    const gloat = this.uiGloatHeld || this.keys.has('KeyT') || this.keys.has('KeyE');
     const jumpPressed = this.queuedJump;
     this.queuedJump = false;
 
@@ -265,6 +273,7 @@ export class InputManager {
       boost,
       jumpPressed,
       glanceBack,
+      gloat,
     };
   }
 }

@@ -35,6 +35,8 @@ export class PlayerYeti {
   public carveAngle = 0;
   public airborne = false;
   public boosting = false;
+  public gloating = false;
+  public cameraBobOffset = 0; // vertical 1st-person crouch/hop offset during teabagging & gloating!
 
   // Articulated 3rd-person joints
   private readonly torso = new THREE.Group();
@@ -55,6 +57,10 @@ export class PlayerYeti {
   private stridePhase = 0;
   private lastFootstepHalf = 0;
   private chompAnimTimer = 0;
+  private autoGloatTimer = 0;
+  private gloatPhase = 0;
+  private gloatLaughCooldown = 0;
+  private wasGloating = false;
   private pounceCooldown = 0;
   private sprintLaughCooldown = 0;
   private wasBoosting = false;
@@ -251,9 +257,15 @@ export class PlayerYeti {
     this.carveAngle = 0;
     this.airborne = false;
     this.boosting = false;
+    this.gloating = false;
+    this.cameraBobOffset = 0;
     this.stridePhase = 0;
     this.lastFootstepHalf = 0;
     this.chompAnimTimer = 0;
+    this.autoGloatTimer = 0;
+    this.gloatPhase = 0;
+    this.gloatLaughCooldown = 0;
+    this.wasGloating = false;
     this.pounceCooldown = 0;
     this.sprintLaughCooldown = 0.8;
     this.wasBoosting = false;
@@ -280,7 +292,9 @@ export class PlayerYeti {
   }
 
   public triggerChomp(): void {
-    this.chompAnimTimer = 0.62;
+    this.chompAnimTimer = 0.55;
+    // Brief smug celebratory hop-squat pulse after snatching a skier!
+    this.autoGloatTimer = 0.85;
     this.emitSonicRing(0xfacc15, 8.8, 0.56);
   }
 
@@ -294,13 +308,26 @@ export class PlayerYeti {
       onLand: () => void;
       onStomp: () => void;
       onSprintLaugh: () => void;
+      onGloatLaugh: () => void;
       onSmashTree: () => void;
     }
   ): void {
     this.updateSonicRings(dt);
     this.pounceCooldown = Math.max(0, this.pounceCooldown - dt);
     this.sprintLaughCooldown = Math.max(0, this.sprintLaughCooldown - dt);
+    this.gloatLaughCooldown = Math.max(0, this.gloatLaughCooldown - dt);
     this.chompAnimTimer = Math.max(0, this.chompAnimTimer - dt);
+    this.autoGloatTimer = Math.max(0, this.autoGloatTimer - dt);
+
+    // Gloat / teabagging state (active when holding HÅN / T / E, or brief auto-gloat after chomping!)
+    const manualGloat = input.gloat;
+    this.gloating = manualGloat || this.autoGloatTimer > 0;
+    if (manualGloat && (!this.wasGloating || this.gloatLaughCooldown <= 0)) {
+      this.gloatLaughCooldown = 0.95;
+      this.emitSonicRing(0xfacc15, 7.2, 0.45);
+      callbacks.onGloatLaugh();
+    }
+    this.wasGloating = manualGloat;
 
     // Responsive monster steering
     const maxCarve = 1.15;
@@ -308,17 +335,23 @@ export class PlayerYeti {
     const steerLerp = this.airborne ? 4.2 : 10.5;
     this.carveAngle += (targetAngle - this.carveAngle) * Math.min(1, steerLerp * dt);
 
-    this.boosting = input.boost && !input.brake;
+    this.boosting = input.boost && !input.brake && !manualGloat;
     if (this.boosting && !this.wasBoosting && this.sprintLaughCooldown <= 0) {
       this.sprintLaughCooldown = 3.2;
       callbacks.onSprintLaugh();
     }
     this.wasBoosting = this.boosting;
 
-    const targetMax = this.boosting ? this.maxSprintSpeed : this.maxNormalSpeed;
+    const targetMax = manualGloat
+      ? 9.5 // Slows down while manually gloating so you can teabag right over the victim's skis!
+      : this.boosting
+        ? this.maxSprintSpeed
+        : this.maxNormalSpeed;
     const accel = this.boosting ? 32 : 21;
     if (input.brake && !this.airborne) {
       this.speed = Math.max(8, this.speed - 28 * dt);
+    } else if (manualGloat && !this.airborne) {
+      this.speed += (targetMax - this.speed) * Math.min(1, 6.5 * dt);
     } else {
       this.speed += (accel - (this.speed / targetMax) * 14) * dt;
       if (this.speed > targetMax) {
@@ -398,6 +431,11 @@ export class PlayerYeti {
 
     // Bounding lope stride + giant Yeti footprints!
     if (!this.airborne) {
+      if (this.gloating) {
+        this.gloatPhase += dt * 15.0;
+      } else {
+        this.gloatPhase = 0;
+      }
       this.stridePhase += dt * (this.boosting ? 15.5 : 12.0);
       const halfStep = Math.floor(this.stridePhase / Math.PI);
       if (halfStep !== this.lastFootstepHalf) {
@@ -414,6 +452,55 @@ export class PlayerYeti {
 
   private syncVisuals(_dt: number): void {
     const stride = Math.sin(this.stridePhase);
+    const chompPulse = this.chompAnimTimer > 0 ? Math.abs(Math.sin(this.chompAnimTimer * 18)) : 0;
+
+    if (this.gloating && !this.airborne) {
+      // Alternating rapid comedic teabag squats + jubilant gloat hops!
+      const cycle = this.gloatPhase % (Math.PI * 4);
+      const isSquatBeat = cycle < Math.PI * 2;
+      if (isSquatBeat) {
+        const crouch = (1 - Math.cos(this.gloatPhase)) * 0.5; // 0..1 deep teabag crouch!
+        this.cameraBobOffset = -crouch * 0.92;
+        this.group.position.set(this.x, this.y - crouch * 0.48, this.z);
+        this.bodyGroup.position.y = 1.24 - crouch * 0.24;
+        this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.4, -this.carveAngle, 0);
+        this.torso.rotation.set(-0.2 - crouch * 0.3, 0, Math.sin(this.gloatPhase * 0.5) * 0.14);
+        this.leftLeg.rotation.set(-crouch * 1.1, 0, -crouch * 0.42);
+        this.rightLeg.rotation.set(-crouch * 1.1, 0, crouch * 0.42);
+        this.leftArm.rotation.set(-2.3 + crouch * 0.85, 0, -0.52 - crouch * 0.24);
+        this.rightArm.rotation.set(-2.3 + crouch * 0.85, 0, 0.52 + crouch * 0.24);
+        this.jaw.rotation.x = 0.26 + crouch * 0.52;
+
+        // 1st-person claws pump triumphantly up and down while teabagging!
+        this.fpLeftClaw.position.set(-0.7, -0.44 - crouch * 0.18, -0.58);
+        this.fpRightClaw.position.set(0.7, -0.44 - crouch * 0.18, -0.58);
+        this.fpLeftClaw.rotation.set(0.24 + crouch * 0.35, -0.18, -0.2);
+        this.fpRightClaw.rotation.set(0.24 + crouch * 0.35, 0.18, 0.2);
+      } else {
+        const hop = Math.abs(Math.sin(this.gloatPhase * 0.85));
+        this.cameraBobOffset = hop * 0.72;
+        this.group.position.set(this.x, this.y + hop * 1.18, this.z);
+        this.bodyGroup.position.y = 1.24;
+        this.group.rotation.set(-SLOPE_ANGLE_RAD * 0.3, -this.carveAngle, Math.sin(this.gloatPhase) * 0.12);
+        this.torso.rotation.set(0, 0, Math.sin(this.gloatPhase) * 0.15);
+        this.leftLeg.rotation.set(Math.sin(this.gloatPhase) * 0.35, 0, 0);
+        this.rightLeg.rotation.set(-Math.sin(this.gloatPhase) * 0.35, 0, 0);
+        // Overhead victory arm-wave!
+        this.leftArm.rotation.set(-2.75, 0, -0.48 + Math.sin(this.gloatPhase) * 0.45);
+        this.rightArm.rotation.set(-2.75, 0, 0.48 - Math.sin(this.gloatPhase) * 0.45);
+        this.jaw.rotation.x = 0.3 + hop * 0.45;
+
+        // 1st-person claws wave high in jubilation!
+        this.fpLeftClaw.position.set(-0.68, -0.32 + hop * 0.24, -0.62);
+        this.fpRightClaw.position.set(0.68, -0.32 + hop * 0.24, -0.62);
+        this.fpLeftClaw.rotation.set(0.45 + hop * 0.25, -0.26, -0.32);
+        this.fpRightClaw.rotation.set(0.45 + hop * 0.25, 0.26, 0.32);
+      }
+      return;
+    }
+
+    this.cameraBobOffset = 0;
+    this.bodyGroup.position.y = 1.24;
     const bounce = this.airborne ? 0 : Math.abs(Math.cos(this.stridePhase)) * 0.55;
 
     this.group.position.set(this.x, this.y + bounce, this.z);
@@ -423,30 +510,26 @@ export class PlayerYeti {
       -this.carveAngle * 0.18
     );
 
-    const chompPulse = this.chompAnimTimer > 0 ? Math.abs(Math.sin(this.chompAnimTimer * 18)) : 0;
-
     this.torso.rotation.x = this.airborne ? -0.36 : -0.22 + Math.sin(this.stridePhase * 2) * 0.08;
     this.torso.rotation.z = stride * 0.13;
 
     if (this.airborne || this.chompAnimTimer > 0) {
-      // Arms lunge forward to snatch skiers!
-      const scoop = this.chompAnimTimer > 0 ? Math.sin((this.chompAnimTimer / 0.62) * Math.PI) * 0.6 : 0;
+      const scoop =
+        this.chompAnimTimer > 0 ? Math.sin((this.chompAnimTimer / 0.55) * Math.PI) * 0.6 : 0;
       this.leftArm.rotation.set(-1.65 - scoop * 0.4, 0.35 + scoop, -0.32 + scoop * 0.5);
       this.rightArm.rotation.set(-1.65 - scoop * 0.4, -0.35 - scoop, 0.32 - scoop * 0.5);
     } else {
-      // Iconic flailing Yeti sprint!
       this.leftArm.rotation.set(-2.2 + stride * 0.85, 0, -0.34 - Math.abs(stride) * 0.32);
       this.rightArm.rotation.set(-2.2 - stride * 0.85, 0, 0.34 + Math.abs(stride) * 0.32);
     }
 
-    this.leftLeg.rotation.x = this.airborne ? -0.45 : stride * 0.88;
-    this.rightLeg.rotation.x = this.airborne ? 0.35 : -stride * 0.88;
+    this.leftLeg.rotation.set(this.airborne ? -0.45 : stride * 0.88, 0, 0);
+    this.rightLeg.rotation.set(this.airborne ? 0.35 : -stride * 0.88, 0, 0);
     this.jaw.rotation.x = 0.22 + chompPulse * 0.62 + (this.boosting ? 0.25 : 0);
 
-    // Animate 1st-person Yeti claws swinging with stride, lunging on pounce, and scooping on chomp!
     const lungeZ = this.airborne ? -0.28 : 0;
     const chompScoop =
-      this.chompAnimTimer > 0 ? Math.sin((this.chompAnimTimer / 0.62) * Math.PI) : 0;
+      this.chompAnimTimer > 0 ? Math.sin((this.chompAnimTimer / 0.55) * Math.PI) : 0;
     const armSwing = this.airborne ? 0 : stride * 0.12;
 
     this.fpLeftClaw.position.set(

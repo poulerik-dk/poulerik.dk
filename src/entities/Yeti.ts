@@ -547,7 +547,7 @@ export class AbominableSnowman {
           -0.85 + (1 - swallow) * 0.4
         );
       } else {
-        // Phase B: Iconic SkiFree joyful victory hops + triumphant evil belly laugh + toothpick!
+        // Phase B: Triumphant evil laugh + comedic teabagging squats & SkiFree victory jumps + toothpick!
         if (!this.victoryLaughPlayed) {
           this.victoryLaughPlayed = true;
           this.vocalState = 'laugh';
@@ -557,26 +557,45 @@ export class AbominableSnowman {
         }
 
         this.capturedSkierProp.visible = false;
-        this.toothpick.visible = this.stateTimer > 2.6;
+        const tAfter = this.stateTimer - 1.35;
+        this.toothpick.visible = tAfter > 2.2;
 
-        const hopPhase = (this.stateTimer - 1.35) * 9.5;
-        const hopHeight = Math.abs(Math.sin(hopPhase)) * 1.15;
-        this.group.position.set(this.x, this.y + hopHeight, this.z);
-
-        this.torso.rotation.set(0, 0, Math.sin(hopPhase) * 0.12);
-        this.leftLeg.rotation.x = Math.sin(hopPhase) * 0.32;
-        this.rightLeg.rotation.x = -Math.sin(hopPhase) * 0.32;
-        this.jaw.rotation.x =
-          this.vocalState === 'laugh'
-            ? 0.25 + Math.abs(Math.sin(this.vocalAnimTimer * 18)) * 0.55
-            : 0.25 + Math.abs(Math.sin(hopPhase * 0.5)) * 0.18;
-
-        if (this.toothpick.visible) {
-          this.leftArm.rotation.set(-2.5, 0, -0.35 + Math.sin(hopPhase) * 0.3);
-          this.rightArm.rotation.set(-1.65 + Math.sin(hopPhase * 1.4) * 0.14, -0.42, -0.2);
+        // Alternate between rapid teabagging squats (first 1.6s, then every other cycle) and joyful victory jumps!
+        const inTeabagWindow = tAfter % 2.8 < 1.35;
+        if (inTeabagWindow) {
+          const squatPhase = tAfter * 14.5;
+          const crouch = (1 - Math.cos(squatPhase)) * 0.5; // 0..1 deep squat!
+          this.group.position.set(this.x, this.y - crouch * 0.52, this.z);
+          this.pelvis.position.y = 1.24 - crouch * 0.22;
+          this.torso.rotation.set(-0.18 - crouch * 0.28, 0, Math.sin(squatPhase * 0.5) * 0.14);
+          // Knees bend deep & splay outward for unmistakable teabag squat!
+          this.leftLeg.rotation.set(-crouch * 1.05, 0, -crouch * 0.38);
+          this.rightLeg.rotation.set(-crouch * 1.05, 0, crouch * 0.38);
+          // Smug chest-thump / arms pumping up and down with every squat!
+          this.leftArm.rotation.set(-2.35 + crouch * 0.85, 0, -0.55 - crouch * 0.25);
+          this.rightArm.rotation.set(-2.35 + crouch * 0.85, 0, 0.55 + crouch * 0.25);
+          this.jaw.rotation.x = 0.25 + crouch * 0.55;
         } else {
-          this.leftArm.rotation.set(-2.7, 0, -0.45 + Math.sin(hopPhase) * 0.45);
-          this.rightArm.rotation.set(-2.7, 0, 0.45 - Math.sin(hopPhase) * 0.45);
+          this.pelvis.position.y = 1.24;
+          const hopPhase = tAfter * 10.5;
+          const hopHeight = Math.abs(Math.sin(hopPhase)) * 1.28;
+          this.group.position.set(this.x, this.y + hopHeight, this.z);
+
+          this.torso.rotation.set(0, 0, Math.sin(hopPhase) * 0.14);
+          this.leftLeg.rotation.set(Math.sin(hopPhase) * 0.35, 0, 0);
+          this.rightLeg.rotation.set(-Math.sin(hopPhase) * 0.35, 0, 0);
+          this.jaw.rotation.x =
+            this.vocalState === 'laugh'
+              ? 0.25 + Math.abs(Math.sin(this.vocalAnimTimer * 18)) * 0.55
+              : 0.25 + Math.abs(Math.sin(hopPhase * 0.5)) * 0.18;
+
+          if (this.toothpick.visible) {
+            this.leftArm.rotation.set(-2.5, 0, -0.35 + Math.sin(hopPhase) * 0.3);
+            this.rightArm.rotation.set(-1.65 + Math.sin(hopPhase * 1.4) * 0.14, -0.42, -0.2);
+          } else {
+            this.leftArm.rotation.set(-2.75, 0, -0.45 + Math.sin(hopPhase) * 0.45);
+            this.rightArm.rotation.set(-2.75, 0, 0.45 - Math.sin(hopPhase) * 0.45);
+          }
         }
       }
     }

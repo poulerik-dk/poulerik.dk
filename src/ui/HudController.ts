@@ -45,6 +45,7 @@ export class HudController {
 
   private readonly jumpPad = document.getElementById('btn-jump')!;
   private readonly jumpPadLabel = document.getElementById('jump-pad-label')!;
+  private readonly gloatPad = document.getElementById('btn-gloat')!;
   private readonly boostPad = document.getElementById('btn-boost')!;
   private readonly footerHint = document.getElementById('footer-hint')!;
 
@@ -124,6 +125,16 @@ export class HudController {
     this.jumpPad.addEventListener('pointercancel', clearJump);
     this.jumpPad.addEventListener('pointerleave', clearJump);
 
+    const setGloat = (held: boolean) => (e: Event) => {
+      e.preventDefault();
+      this.game.input.setUiGloat(held);
+      this.gloatPad.classList.toggle('pressed', held);
+    };
+    this.gloatPad.addEventListener('pointerdown', setGloat(true));
+    this.gloatPad.addEventListener('pointerup', setGloat(false));
+    this.gloatPad.addEventListener('pointerleave', setGloat(false));
+    this.gloatPad.addEventListener('pointercancel', setGloat(false));
+
     const setBoost = (held: boolean) => (e: Event) => {
       e.preventDefault();
       this.game.input.setUiBoost(held);
@@ -157,9 +168,19 @@ export class HudController {
     if (snap.mode === 'yeti') {
       this.jumpPadLabel.textContent = 'SPRING';
       this.jumpPad.classList.toggle('trick-ready', snap.airborne);
+      this.gloatPad.hidden = false;
+      this.gloatPad.classList.toggle('gloating', snap.gloating);
+      this.footerHint.textContent = this.game.input.isTouchDevice
+        ? 'Træk for at styre · Tryk SPRING · Hold HÅN / FART'
+        : 'V: 1./3. pers · Space: spring · T: hån/teabag · F: fart';
     } else {
       this.jumpPadLabel.textContent = snap.airborne ? 'TRICK!' : 'HOP';
       this.jumpPad.classList.toggle('trick-ready', snap.airborne);
+      this.gloatPad.hidden = true;
+      this.gloatPad.classList.remove('gloating');
+      this.footerHint.textContent = this.game.input.isTouchDevice
+        ? 'Træk for at styre · Tryk HOP/TRICK · Hold FART'
+        : 'V: 1./3. pers · F: fart · Space: hop/trick';
     }
     this.boostPad.classList.toggle('boosting', snap.boosting);
 

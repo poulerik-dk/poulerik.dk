@@ -170,9 +170,16 @@ export class CameraController {
       playerYeti.z - 20.0
     );
 
-    // 2. First-Person Towering Monster POV (2.5m eye height looking down at fleeing skiers!)
-    const strideBob = !playerYeti.airborne ? Math.abs(Math.sin(playerYeti.z * 0.55)) * 0.14 : 0;
-    this.firstPos.set(playerYeti.x, playerYeti.y + 2.52 + strideBob, playerYeti.z - 0.18);
+    // 2. First-Person Towering Monster POV (2.5m eye height + comedic teabag/gloat bounce!)
+    const strideBob =
+      !playerYeti.airborne && !playerYeti.gloating
+        ? Math.abs(Math.sin(playerYeti.z * 0.55)) * 0.14
+        : 0;
+    this.firstPos.set(
+      playerYeti.x,
+      playerYeti.y + 2.52 + strideBob + playerYeti.cameraBobOffset,
+      playerYeti.z - 0.18
+    );
 
     const lookYaw = playerYeti.carveAngle * 0.72;
     const lookDist = 22;

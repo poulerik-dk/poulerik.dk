@@ -360,9 +360,10 @@ export class SkiFreeGame {
         },
         onCatchSkier: (pan) => {
           this.phase = 'eaten';
-          this.endModalDelay = 2.8;
+          this.endModalDelay = 3.2;
           this.endModalShown = false;
           this.cameraController.addShake(0.85);
+          this.audio.playSkierScream(0, true);
           this.audio.playYetiRoar(pan);
           this.saveBestScore();
           this.emitHud();
@@ -386,7 +387,7 @@ export class SkiFreeGame {
         this.cameraController.rebase(deltaZ, deltaY);
       }
     } else if (this.phase === 'eaten') {
-      // Continue animating the Yeti chomping, evil victory laugh, and joyful hops!
+      // Continue animating the Yeti chomping, teabagging, evil victory laugh, and joyful hops!
       this.yeti.update(dt, this.skier, this.terrain, this.world, {
         onRoar: () => {},
         onLaugh: (proximity, pan, isVictory) =>
@@ -463,6 +464,9 @@ export class SkiFreeGame {
         onSprintLaugh: () => {
           this.audio.playYetiEvilLaugh(0.85, 0, false);
         },
+        onGloatLaugh: () => {
+          this.audio.playYetiGloatLaugh(0);
+        },
         onSmashTree: () => {
           this.audio.playCrash();
           this.cameraController.addShake(0.24);
@@ -496,7 +500,8 @@ export class SkiFreeGame {
       this.playerYeti.x,
       this.playerYeti.y,
       this.playerYeti.z,
-      this.simTime
+      this.simTime,
+      (pan) => this.audio.playSkierScream(pan, false)
     );
     this.syncSunToActivePlayer();
 
@@ -533,9 +538,13 @@ export class SkiFreeGame {
         this.yetiTimeRemaining += YETI_CATCH_BONUS_SECONDS;
         this.playerYeti.triggerChomp();
         this.cameraController.addShake(0.5);
+        const pan = Math.max(-0.6, Math.min(0.6, dx / 8));
+        this.audio.playSkierScream(pan, true);
         this.audio.playChomp(0);
         if (this.skiersCaught % 2 === 1) {
           this.audio.playYetiEvilLaugh(0.95, 0, true);
+        } else {
+          this.audio.playYetiGloatLaugh(0);
         }
         // Burst of flying skis, winter gear, and snow!
         const ry = this.terrain.getHeightAt(rival.x, rival.z);
@@ -755,6 +764,7 @@ export class SkiFreeGame {
       penaltySeconds: this.penaltySeconds,
       airborne: isYetiMode ? this.playerYeti.airborne : this.skier.airborne,
       boosting: isYetiMode ? this.playerYeti.boosting : this.skier.boosting,
+      gloating: isYetiMode ? this.playerYeti.gloating : false,
       yetiActive,
       yetiDistance: yetiActive ? Math.round(this.yeti.getDistanceTo(this.skier)) : 0,
       yetiThreat: yetiActive ? this.yeti.getThreatLevel(this.skier) : 0,

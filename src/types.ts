@@ -57,6 +57,7 @@ export interface HudSnapshot {
   penaltySeconds: number;
   airborne: boolean;
   boosting: boolean;
+  gloating: boolean;
   yetiActive: boolean;
   yetiDistance: number; // meters behind/away from skier
   yetiThreat: number; // 0..1 proximity intensity
