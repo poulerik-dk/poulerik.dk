@@ -255,33 +255,41 @@ export function createVoxelDog(): { group: THREE.Group; tail: THREE.Mesh } {
 }
 
 /**
- * Chunky voxel Rival Snowboarder / NPC Skier cruising across the slope
+ * Chunky voxel Rival Snowboarder / NPC Skier cruising (or fleeing!) across the slope
  */
-export function createVoxelRival(isSnowboarder: boolean): THREE.Group {
+const RIVAL_PALETTES = [
+  { jacket: 0x1d7dfa, beanie: 0xe63946, ski: 0xe63946 },
+  { jacket: 0xf97316, beanie: 0x14b8a6, ski: 0x06b6d4 },
+  { jacket: 0x8b5cf6, beanie: 0xfacc15, ski: 0xf43f5e },
+  { jacket: 0xe63946, beanie: 0xf8fafc, ski: 0xfacc15 },
+  { jacket: 0x10b981, beanie: 0xf97316, ski: 0x1d7dfa },
+  { jacket: 0xec4899, beanie: 0x38bdf8, ski: 0xfacc15 },
+];
+
+export function createVoxelRival(isSnowboarder: boolean, paletteIndex = 0): THREE.Group {
   const group = new THREE.Group();
-  const jacketColor = isSnowboarder ? 0xf97316 : 0x8b5cf6;
-  const beanieColor = isSnowboarder ? 0x14b8a6 : 0xfacc15;
+  const pal = RIVAL_PALETTES[paletteIndex % RIVAL_PALETTES.length];
   const boxes: VoxelBox[] = [
     // Legs
     { x: -0.16, y: 0.52, z: 0, w: 0.24, h: 0.74, d: 0.26, color: 0x1e293b },
     { x: 0.16, y: 0.52, z: 0, w: 0.24, h: 0.74, d: 0.26, color: 0x1e293b },
     // Jacket
-    { x: 0, y: 1.18, z: 0, w: 0.68, h: 0.72, d: 0.42, color: jacketColor },
+    { x: 0, y: 1.18, z: 0, w: 0.68, h: 0.72, d: 0.42, color: pal.jacket },
     // Arms out for balance
-    { x: -0.52, y: 1.24, z: 0, w: 0.4, h: 0.22, d: 0.22, color: jacketColor },
-    { x: 0.52, y: 1.24, z: 0, w: 0.4, h: 0.22, d: 0.22, color: jacketColor },
+    { x: -0.52, y: 1.24, z: 0, w: 0.4, h: 0.22, d: 0.22, color: pal.jacket },
+    { x: 0.52, y: 1.24, z: 0, w: 0.4, h: 0.22, d: 0.22, color: pal.jacket },
     // Head + goggles + beanie
     { x: 0, y: 1.76, z: 0, w: 0.48, h: 0.46, d: 0.46, color: 0xffd1aa },
     { x: 0, y: 1.8, z: -0.22, w: 0.44, h: 0.16, d: 0.1, color: 0x0f172a },
-    { x: 0, y: 2.04, z: 0, w: 0.52, h: 0.24, d: 0.5, color: beanieColor },
+    { x: 0, y: 2.04, z: 0, w: 0.52, h: 0.24, d: 0.5, color: pal.beanie },
   ];
 
   if (isSnowboarder) {
-    boxes.push({ x: 0, y: 0.08, z: 0, w: 0.52, h: 0.12, d: 1.78, color: 0x06b6d4 });
+    boxes.push({ x: 0, y: 0.08, z: 0, w: 0.52, h: 0.12, d: 1.78, color: pal.ski });
   } else {
     boxes.push(
-      { x: -0.22, y: 0.07, z: -0.05, w: 0.16, h: 0.1, d: 1.82, color: 0xf43f5e },
-      { x: 0.22, y: 0.07, z: -0.05, w: 0.16, h: 0.1, d: 1.82, color: 0xf43f5e }
+      { x: -0.22, y: 0.07, z: -0.05, w: 0.16, h: 0.1, d: 1.82, color: pal.ski },
+      { x: 0.22, y: 0.07, z: -0.05, w: 0.16, h: 0.1, d: 1.82, color: pal.ski }
     );
   }
 

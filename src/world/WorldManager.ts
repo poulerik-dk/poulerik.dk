@@ -177,10 +177,10 @@ export class WorldManager {
       });
     }
 
-    // Rival skiers / snowboarders (4 pooled)
-    for (let i = 0; i < 4; i++) {
-      const isSnowboarder = i % 2 === 0;
-      const group = createVoxelRival(isSnowboarder);
+    // Rival / prey skiers & snowboarders (12 pooled with varied retro palettes)
+    for (let i = 0; i < 12; i++) {
+      const isSnowboarder = i % 3 === 0;
+      const group = createVoxelRival(isSnowboarder, i);
       group.visible = false;
       this.group.add(group);
       this.rivals.push({
@@ -314,8 +314,15 @@ export class WorldManager {
     }
 
     this.nextStripZ = -26;
-    // Pre-populate the initial visible mountain ahead of the skier
+    // Pre-populate the initial visible mountain ahead of the player
     this.populateAhead(0, 0);
+
+    // In Snemand mode, populate lively fleeing skiers right ahead on frame 1!
+    if (mode === 'yeti') {
+      for (let i = 0; i < 9; i++) {
+        this.trySpawnRival(0, -18 - i * 14, true);
+      }
+    }
   }
 
   public emitBurst(
@@ -595,13 +602,14 @@ export class WorldManager {
     }
   }
 
-  private trySpawnRival(centerX: number, z: number): void {
+  private trySpawnRival(centerX: number, z: number, yetiHunt = false): void {
     for (const rival of this.rivals) {
       if (!rival.active) {
-        rival.x = centerX + (Math.random() * 2 - 1) * 28;
+        const spread = yetiHunt ? 32 : 28;
+        rival.x = Math.max(-52, Math.min(52, centerX + (Math.random() * 2 - 1) * spread));
         rival.z = z;
-        rival.vx = (Math.random() - 0.5) * 8;
-        rival.vz = -(11 + Math.random() * 6);
+        rival.vx = (Math.random() - 0.5) * (yetiHunt ? 10 : 8);
+        rival.vz = yetiHunt ? -(17 + Math.random() * 6.5) : -(11 + Math.random() * 6);
         rival.active = true;
         rival.hitCooldown = 0;
         rival.group.visible = true;
@@ -729,21 +737,58 @@ export class WorldManager {
       }
     }
 
-    // Update rival skiers / snowboarders
+    // Update rival / prey skiers & snowboarders
+    let activeRivals = 0;
     for (const rival of this.rivals) {
       if (!rival.active) continue;
       rival.hitCooldown = Math.max(0, rival.hitCooldown - dt);
-      // Gentle S-carve
-      const carve = Math.sin(time * 1.8 + rival.z * 0.05) * 6.5;
-      rival.x += (rival.vx * 0.35 + carve) * dt;
-      rival.z += rival.vz * dt;
+
+      let lateralVel = rival.vx * 0.35 + Math.sin(time * 1.8 + rival.z * 0.05) * 6.5;
+      let forwardVel = rival.vz;
+
+      if (this.mode === 'yeti') {
+        // Skiers panic & weave away when Den afskyelige snemand closes in!
+        const dx = rival.x - playerX;
+        const dz = rival.z - playerZ;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 26 && dist > 0.1) {
+          const fleeDir = dx >= 0 ? 1 : -1;
+          const panic = 1 - dist / 26;
+          lateralVel += fleeDir * (5.5 + panic * 9.5);
+          forwardVel -= panic * 4.2;
+        }
+      }
+
+      rival.x += lateralVel * dt;
+      rival.z += forwardVel * dt;
+
+      // Keep prey skiers inside the scenic hunt valley
+      if (rival.x < -56) {
+        rival.x = -56;
+        rival.vx = Math.abs(rival.vx) + 4;
+      } else if (rival.x > 56) {
+        rival.x = 56;
+        rival.vx = -Math.abs(rival.vx) - 4;
+      }
+
       const ry = this.terrain.getHeightAt(rival.x, rival.z);
       rival.group.position.set(rival.x, ry, rival.z);
-      const angle = Math.atan2(rival.vx * 0.35 + carve, -rival.vz);
+      const angle = Math.atan2(lateralVel, -forwardVel);
       rival.group.rotation.set(SLOPE_ANGLE_RAD * 0.4, -angle, -angle * 0.25);
-      if (rival.z > playerZ + 38 || rival.z < playerZ - 230) {
+
+      if (rival.z > playerZ + 28 || rival.z < playerZ - 210) {
         rival.active = false;
         rival.group.visible = false;
+      } else {
+        activeRivals++;
+      }
+    }
+
+    // Keep the Snemand hunt slope richly stocked with fleeing skiers!
+    if (this.mode === 'yeti') {
+      while (activeRivals < 10) {
+        this.trySpawnRival(playerX, playerZ - 48 - Math.random() * 115, true);
+        activeRivals++;
       }
     }
 

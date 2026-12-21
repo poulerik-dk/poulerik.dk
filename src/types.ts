@@ -1,4 +1,4 @@
-export type GameMode = 'freestyle' | 'slalom' | 'tree_slalom';
+export type GameMode = 'freestyle' | 'slalom' | 'tree_slalom' | 'yeti';
 export type CameraMode = 'third' | 'first';
 export type RunPhase = 'ready' | 'skiing' | 'crashed' | 'eaten' | 'finished';
 
@@ -47,9 +47,10 @@ export interface HudSnapshot {
   mode: GameMode;
   cameraMode: CameraMode;
   distance: number; // meters traveled downhill
-  time: number; // seconds elapsed
+  time: number; // seconds elapsed (or remaining in yeti hunt mode)
   speedKmh: number;
   styleScore: number;
+  skiersCaught: number;
   gatesPassed: number;
   gatesTotal: number;
   gatesMissed: number;

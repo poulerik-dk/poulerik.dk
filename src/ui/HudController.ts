@@ -143,6 +143,9 @@ export class HudController {
     if (snap.mode === 'freestyle') {
       this.metricLabelEl.textContent = 'STIL';
       this.metricEl.textContent = `${snap.styleScore}`;
+    } else if (snap.mode === 'yeti') {
+      this.metricLabelEl.textContent = 'ÆDT';
+      this.metricEl.textContent = `${snap.skiersCaught}`;
     } else {
       this.metricLabelEl.textContent = 'PORTE';
       this.metricEl.textContent = `${snap.gatesPassed}/${snap.gatesTotal}`;
@@ -151,8 +154,13 @@ export class HudController {
     this.cameraLabelEl.textContent = snap.cameraMode === 'first' ? '1.' : '3.';
     this.cameraBtn.classList.toggle('chip-active', snap.cameraMode === 'first');
 
-    this.jumpPadLabel.textContent = snap.airborne ? 'TRICK!' : 'HOP';
-    this.jumpPad.classList.toggle('trick-ready', snap.airborne);
+    if (snap.mode === 'yeti') {
+      this.jumpPadLabel.textContent = 'SPRING';
+      this.jumpPad.classList.toggle('trick-ready', snap.airborne);
+    } else {
+      this.jumpPadLabel.textContent = snap.airborne ? 'TRICK!' : 'HOP';
+      this.jumpPad.classList.toggle('trick-ready', snap.airborne);
+    }
     this.boostPad.classList.toggle('boosting', snap.boosting);
 
     // Eneste aktive banner: Den afskyelige snemand + visuel lyd-nærhedsmåler
@@ -187,7 +195,16 @@ export class HudController {
   public showRunEnd(snap: HudSnapshot, reason: 'eaten' | 'finished'): void {
     this.endModal.hidden = false;
 
-    if (reason === 'eaten') {
+    if (snap.mode === 'yeti') {
+      this.endKicker.textContent = 'SNEMAND-JAGT SLUT';
+      this.endKicker.className = 'modal-kicker good';
+      this.endTitle.textContent =
+        snap.skiersCaught === 1
+          ? 'Du fangede 1 skiløber!'
+          : `Du fangede ${snap.skiersCaught} skiløbere!`;
+      this.endTip.textContent =
+        'Tip: Brug SPRING (Space) for at kaste dig over skiløberne og FART (F) til spurt — hver fangst giver +3s!';
+    } else if (reason === 'eaten') {
       this.endKicker.textContent = 'HAPS!';
       this.endKicker.className = 'modal-kicker danger';
       this.endTitle.textContent = 'Den afskyelige snemand fangede dig.';
@@ -204,7 +221,7 @@ export class HudController {
           ? 'Fejlfri tur! Ingen missede porte.'
           : `I mål med ${snap.gatesMissed} ${snap.gatesMissed === 1 ? 'misset port' : 'missede porte'} (+${snap.penaltySeconds}s).`;
       this.endTip.textContent =
-        'Skift til Freestyle for at lave tricks og møde den afskyelige snemand ved 2.000 m.';
+        'Skift til Freestyle for at lave tricks eller prøv Snemand for at jage skiløbere!';
     }
 
     this.endDist.textContent = `${snap.distance}m`;
@@ -212,6 +229,9 @@ export class HudController {
     if (snap.mode === 'freestyle') {
       this.endMetricK.textContent = 'STIL';
       this.endMetricV.textContent = `${snap.styleScore}`;
+    } else if (snap.mode === 'yeti') {
+      this.endMetricK.textContent = 'ÆDT';
+      this.endMetricV.textContent = `${snap.skiersCaught}`;
     } else {
       this.endMetricK.textContent = 'PORTE';
       this.endMetricV.textContent = `${snap.gatesPassed}/${snap.gatesTotal}`;

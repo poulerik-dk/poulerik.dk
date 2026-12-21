@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CameraController } from '../camera/CameraController';
 import { AudioEngine } from '../engine/AudioEngine';
 import { InputManager } from '../engine/InputManager';
+import { PlayerYeti } from '../entities/PlayerYeti';
 import { Skier } from '../entities/Skier';
 import { AbominableSnowman } from '../entities/Yeti';
 import { CameraMode, GameMode, HudSnapshot, RunPhase } from '../types';
@@ -14,6 +15,8 @@ interface GameCallbacks {
 }
 
 const STORAGE_PREFIX = 'poulerik_skifree3d_best_';
+const YETI_HUNT_START_SECONDS = 60;
+const YETI_CATCH_BONUS_SECONDS = 3;
 
 export class SkiFreeGame {
   private readonly renderer: THREE.WebGLRenderer;
@@ -24,6 +27,7 @@ export class SkiFreeGame {
   public readonly terrain: Terrain;
   public readonly world: WorldManager;
   public readonly skier: Skier;
+  public readonly playerYeti: PlayerYeti;
   public readonly yeti: AbominableSnowman;
   public readonly cameraController: CameraController;
   public readonly input: InputManager;
@@ -32,8 +36,10 @@ export class SkiFreeGame {
   private mode: GameMode = 'freestyle';
   private phase: RunPhase = 'skiing';
   private elapsedTime = 0;
+  private yetiTimeRemaining = YETI_HUNT_START_SECONDS;
   private simTime = 0;
   private styleScore = 0;
+  private skiersCaught = 0;
   private gatesPassed = 0;
   private gatesMissed = 0;
   private penaltySeconds = 0;
@@ -96,6 +102,7 @@ export class SkiFreeGame {
     this.terrain = new Terrain();
     this.world = new WorldManager(this.terrain);
     this.skier = new Skier();
+    this.playerYeti = new PlayerYeti();
     this.yeti = new AbominableSnowman();
     this.cameraController = new CameraController(
       window.innerWidth / Math.max(1, window.innerHeight)
@@ -105,12 +112,15 @@ export class SkiFreeGame {
     this.scene.add(this.terrain.group);
     this.scene.add(this.world.group);
     this.scene.add(this.skier.group);
+    this.scene.add(this.playerYeti.group);
+    this.scene.add(this.playerYeti.effectsGroup);
     this.scene.add(this.yeti.group);
     this.scene.add(this.yeti.effectsGroup);
 
-    // Attach 1st-person ski tips & poles directly to the camera for rock-solid framing
+    // Attach 1st-person ski tips/poles AND 1st-person Yeti claws directly to the camera
     this.scene.add(this.cameraController.camera);
     this.cameraController.camera.add(this.skier.fpViewGroup);
+    this.cameraController.camera.add(this.playerYeti.fpClawsGroup);
 
     this.input = new InputManager(canvas, {
       onToggleCamera: () => this.toggleCamera(),
@@ -133,7 +143,8 @@ export class SkiFreeGame {
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
     this.renderer.setSize(w, h, false);
-    this.cameraController.updateResponsiveFov(w / h, this.skier.boosting, 0);
+    const activeBoosting = this.mode === 'yeti' ? this.playerYeti.boosting : this.skier.boosting;
+    this.cameraController.updateResponsiveFov(w / h, activeBoosting, 0);
   };
 
   public startLoop(): void {
@@ -168,7 +179,11 @@ export class SkiFreeGame {
     this.audio.unlock();
     if (this.phase === 'ready') {
       this.phase = 'skiing';
-      this.skier.speed = 11;
+      if (this.mode === 'yeti') {
+        this.playerYeti.speed = 18;
+      } else {
+        this.skier.speed = 11;
+      }
       this.emitHud();
     }
   }
@@ -192,9 +207,10 @@ export class SkiFreeGame {
   }
 
   /**
-   * Triggers Yeti immediately for testing/demo inspection if desired.
+   * Triggers AI Yeti immediately in skier modes for testing/demo inspection.
    */
   public triggerYetiNow(): void {
+    if (this.mode === 'yeti') return;
     if (this.phase !== 'skiing') this.startRun();
     if (this.yeti.state === 'dormant') {
       this.yeti.spawnAmbush(this.skier, this.terrain, this.world, (pan) => {
@@ -208,38 +224,65 @@ export class SkiFreeGame {
     this.mode = mode;
     this.phase = autoStart ? 'skiing' : 'ready';
     this.elapsedTime = 0;
+    this.yetiTimeRemaining = YETI_HUNT_START_SECONDS;
     this.styleScore = 0;
+    this.skiersCaught = 0;
     this.gatesPassed = 0;
     this.gatesMissed = 0;
     this.penaltySeconds = 0;
     this.endModalDelay = 0;
     this.endModalShown = false;
 
+    const isYetiMode = mode === 'yeti';
     this.terrain.reset();
     this.world.reset(mode);
     this.skier.reset(this.terrain);
+    this.playerYeti.reset(this.terrain, isYetiMode);
     this.yeti.reset();
-    const yetiParam = Number(new URLSearchParams(window.location.search).get('yeti'));
-    if (Number.isFinite(yetiParam) && yetiParam > 0) {
-      this.yeti.nextTriggerDist = yetiParam;
+
+    if (isYetiMode) {
+      this.skier.group.visible = false;
+      this.skier.fpViewGroup.visible = false;
+      this.playerYeti.setFirstPersonVisibility(this.cameraController.mode === 'first', true);
+      if (autoStart) {
+        this.playerYeti.speed = 18;
+      }
+      this.cameraController.reset(this.playerYeti);
+    } else {
+      this.playerYeti.setFirstPersonVisibility(false, false);
+      const yetiParam = Number(new URLSearchParams(window.location.search).get('yeti'));
+      if (Number.isFinite(yetiParam) && yetiParam > 0) {
+        this.yeti.nextTriggerDist = yetiParam;
+      }
+      if (autoStart) {
+        this.skier.speed = 11;
+      }
+      this.cameraController.reset(this.skier);
     }
-    if (autoStart) {
-      this.skier.speed = 11;
-    }
-    this.cameraController.reset(this.skier);
-    this.syncSunToPlayer();
+
+    this.syncSunToActivePlayer();
     this.emitHud();
   }
 
-  private syncSunToPlayer(): void {
-    this.sunLight.position.set(this.skier.x + 26, this.skier.y + 42, this.skier.z + 18);
-    this.sunTarget.position.set(this.skier.x, this.skier.y - 4, this.skier.z - 14);
+  private getActivePlayerPos(): { x: number; y: number; z: number } {
+    return this.mode === 'yeti' ? this.playerYeti : this.skier;
+  }
+
+  private syncSunToActivePlayer(): void {
+    const p = this.getActivePlayerPos();
+    this.sunLight.position.set(p.x + 26, p.y + 42, p.z + 18);
+    this.sunTarget.position.set(p.x, p.y - 4, p.z - 14);
     this.sunTarget.updateMatrixWorld();
   }
 
   private step(dt: number): void {
     this.simTime += dt;
     const inputState = this.input.sample();
+
+    if (this.mode === 'yeti') {
+      this.stepYetiHuntMode(dt, inputState);
+      return;
+    }
 
     if (this.phase === 'skiing') {
       this.elapsedTime += dt;
@@ -366,7 +409,7 @@ export class SkiFreeGame {
     // Always keep terrain, snow, lift chairs, and particles alive
     this.terrain.update(this.skier.x, this.skier.z);
     this.world.update(dt, this.skier.x, this.skier.y, this.skier.z, this.simTime);
-    this.syncSunToPlayer();
+    this.syncSunToActivePlayer();
 
     // Update continuous ski audio beds
     this.audio.updateSkiBeds(
@@ -390,11 +433,129 @@ export class SkiFreeGame {
       this.phase === 'eaten'
     );
 
-    // Throttled HUD updates (~15 Hz) to avoid mobile DOM layout thrash
     this.hudEmitTimer += dt;
     if (this.hudEmitTimer >= 0.065) {
       this.hudEmitTimer = 0;
       this.emitHud();
+    }
+  }
+
+  /**
+   * Alternative Mode: Player IS Den afskyelige snemand hunting down fleeing skiers!
+   */
+  private stepYetiHuntMode(dt: number, inputState: ReturnType<InputManager['sample']>): void {
+    if (this.phase === 'skiing') {
+      this.elapsedTime += dt;
+      this.yetiTimeRemaining = Math.max(0, this.yetiTimeRemaining - dt);
+
+      this.playerYeti.update(dt, inputState, this.terrain, this.world, {
+        onPounce: () => {
+          this.audio.playYetiRoar(0);
+          this.cameraController.addShake(0.32);
+        },
+        onLand: () => {
+          this.audio.playYetiStomp(0.9, 0);
+          this.cameraController.addShake(0.45);
+        },
+        onStomp: () => {
+          this.audio.playYetiStomp(0.42, 0);
+        },
+        onSprintLaugh: () => {
+          this.audio.playYetiEvilLaugh(0.85, 0, false);
+        },
+        onSmashTree: () => {
+          this.audio.playCrash();
+          this.cameraController.addShake(0.24);
+        },
+      });
+
+      this.checkYetiHuntCaptures();
+
+      // Invisible floating-origin rebase every 800m
+      if (this.playerYeti.z < REBASE_THRESHOLD_Z) {
+        const deltaZ = -REBASE_THRESHOLD_Z;
+        const deltaY = this.terrain.rebase(deltaZ);
+        this.world.rebase(deltaZ, deltaY);
+        this.playerYeti.rebase(deltaZ, deltaY);
+        this.cameraController.rebase(deltaZ, deltaY);
+      }
+
+      if (this.yetiTimeRemaining <= 0) {
+        this.phase = 'finished';
+        this.saveBestScore();
+        this.audio.playYetiEvilLaugh(1, 0, true);
+        const snap = this.buildSnapshot();
+        this.emitHud();
+        this.callbacks.onRunEnd(snap, 'finished');
+      }
+    }
+
+    this.terrain.update(this.playerYeti.x, this.playerYeti.z);
+    this.world.update(
+      dt,
+      this.playerYeti.x,
+      this.playerYeti.y,
+      this.playerYeti.z,
+      this.simTime
+    );
+    this.syncSunToActivePlayer();
+
+    this.audio.updateSkiBeds(
+      this.playerYeti.speed / 34,
+      0.2,
+      this.playerYeti.airborne,
+      this.phase === 'skiing'
+    );
+
+    this.cameraController.updateForPlayerYeti(dt, this.playerYeti);
+
+    this.hudEmitTimer += dt;
+    if (this.hudEmitTimer >= 0.065) {
+      this.hudEmitTimer = 0;
+      this.emitHud();
+    }
+  }
+
+  private checkYetiHuntCaptures(): void {
+    const yx = this.playerYeti.x;
+    const yz = this.playerYeti.z;
+    const grabRadius = this.playerYeti.airborne ? 3.35 : 2.65;
+    const grabRadSq = grabRadius * grabRadius;
+
+    for (const rival of this.world.rivals) {
+      if (!rival.active) continue;
+      const dx = rival.x - yx;
+      const dz = rival.z - yz;
+      if (dx * dx + dz * dz <= grabRadSq) {
+        rival.active = false;
+        rival.group.visible = false;
+        this.skiersCaught++;
+        this.yetiTimeRemaining += YETI_CATCH_BONUS_SECONDS;
+        this.playerYeti.triggerChomp();
+        this.cameraController.addShake(0.5);
+        this.audio.playChomp(0);
+        if (this.skiersCaught % 2 === 1) {
+          this.audio.playYetiEvilLaugh(0.95, 0, true);
+        }
+        // Burst of flying skis, winter gear, and snow!
+        const ry = this.terrain.getHeightAt(rival.x, rival.z);
+        this.world.emitBurst(rival.x, ry + 1.2, rival.z, 14, 0xe63946, 8, 8, 1.0);
+        this.world.emitBurst(rival.x, ry + 1.1, rival.z, 14, 0xfacc15, 7, 7, 0.9);
+        this.world.emitBurst(rival.x, ry + 0.8, rival.z, 12, 0xf8fafc, 8, 6, 1.1);
+      }
+    }
+
+    // Dogs scatter and leave yellow snow in terror when the Yeti stomps past!
+    for (const dog of this.world.dogs) {
+      if (!dog.active || dog.hitCooldown > 0) continue;
+      const dx = dog.x - yx;
+      const dz = dog.z - yz;
+      if (dx * dx + dz * dz < 3.4 * 3.4) {
+        dog.hitCooldown = 3.0;
+        this.audio.playDogBark();
+        this.terrain.addYellowSnow(dog.x, dog.z);
+        this.world.emitBurst(dog.x, this.playerYeti.y + 0.4, dog.z, 8, 0xf4d03f, 5, 4, 0.9);
+      }
     }
   }
 
@@ -546,6 +707,9 @@ export class SkiFreeGame {
         const dist = Math.round(this.terrain.getDistanceMeters(this.skier.z));
         const combined = Math.max(this.styleScore, dist);
         if (combined > prev) localStorage.setItem(key, String(combined));
+      } else if (this.mode === 'yeti') {
+        const prev = Number(localStorage.getItem(key) || '0');
+        if (this.skiersCaught > prev) localStorage.setItem(key, String(this.skiersCaught));
       } else if (this.phase === 'finished') {
         const finalTime = this.elapsedTime + this.penaltySeconds;
         const prev = Number(localStorage.getItem(key) || '99999');
@@ -561,34 +725,39 @@ export class SkiFreeGame {
     try {
       const raw = localStorage.getItem(key);
       if (!raw) return '—';
-      return this.mode === 'freestyle'
-        ? `${raw} pt`
-        : `${Number(raw).toFixed(1).replace('.', ',')}s`;
+      if (this.mode === 'freestyle') return `${raw} pt`;
+      if (this.mode === 'yeti') return `${raw} ædt`;
+      return `${Number(raw).toFixed(1).replace('.', ',')}s`;
     } catch {
       return '—';
     }
   }
 
   public buildSnapshot(): HudSnapshot {
-    const distance = Math.round(this.terrain.getDistanceMeters(this.skier.z));
-    const yetiActive = this.yeti.state === 'ambush' || this.yeti.state === 'chasing';
+    const isYetiMode = this.mode === 'yeti';
+    const activeZ = isYetiMode ? this.playerYeti.z : this.skier.z;
+    const distance = Math.round(this.terrain.getDistanceMeters(activeZ));
+    const yetiActive =
+      !isYetiMode && (this.yeti.state === 'ambush' || this.yeti.state === 'chasing');
+
     return {
       phase: this.phase,
       mode: this.mode,
       cameraMode: this.cameraController.mode,
       distance,
-      time: this.elapsedTime + this.penaltySeconds,
-      speedKmh: Math.round(this.skier.speed * 3.6),
+      time: isYetiMode ? this.yetiTimeRemaining : this.elapsedTime + this.penaltySeconds,
+      speedKmh: Math.round((isYetiMode ? this.playerYeti.speed : this.skier.speed) * 3.6),
       styleScore: this.styleScore,
+      skiersCaught: this.skiersCaught,
       gatesPassed: this.gatesPassed,
       gatesTotal: this.world.getSlalomTotalGates(),
       gatesMissed: this.gatesMissed,
       penaltySeconds: this.penaltySeconds,
-      airborne: this.skier.airborne,
-      boosting: this.skier.boosting,
+      airborne: isYetiMode ? this.playerYeti.airborne : this.skier.airborne,
+      boosting: isYetiMode ? this.playerYeti.boosting : this.skier.boosting,
       yetiActive,
       yetiDistance: yetiActive ? Math.round(this.yeti.getDistanceTo(this.skier)) : 0,
-      yetiThreat: this.yeti.getThreatLevel(this.skier),
+      yetiThreat: yetiActive ? this.yeti.getThreatLevel(this.skier) : 0,
       yetiSoundPulse: yetiActive ? this.yeti.soundPulse : 0,
       yetiVocalizing: yetiActive ? this.yeti.vocalState : 'none',
       yetiSurvivedCount: this.yeti.survivedCount,
