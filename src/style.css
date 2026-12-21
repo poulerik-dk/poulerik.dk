@@ -190,13 +190,67 @@ body {
 }
 
 .tele-val {
+  display: inline-block;
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  transition: color 140ms ease;
 }
 
 .tele-val.accent {
   color: var(--accent-deep);
+}
+
+.tele-val.pop {
+  animation: telePop 340ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.tele-val.bonus-flash {
+  animation: teleBonus 520ms ease-out;
+}
+
+.tele-val.urgent {
+  color: var(--danger);
+  animation: teleUrgent 0.72s ease-in-out infinite;
+}
+
+@keyframes telePop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.38);
+    color: var(--gold);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes teleBonus {
+  0% {
+    transform: scale(1);
+    color: var(--good);
+  }
+  35% {
+    transform: scale(1.26);
+    color: var(--good);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes teleUrgent {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.08);
+  }
 }
 
 /* Mode tabs & camera / audio chips */
@@ -214,13 +268,13 @@ body {
 
 .segmented-modes {
   display: inline-flex;
-  background: var(--surface);
+  background: var(--surface-strong);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border);
+  border: 1.5px solid rgba(15, 34, 56, 0.85);
   border-radius: 10px;
   padding: 3px;
-  box-shadow: var(--shadow);
+  box-shadow: 2.5px 2.5px 0 rgba(15, 34, 56, 0.18);
 }
 
 .seg-btn {
@@ -256,29 +310,35 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1.5px solid rgba(15, 34, 56, 0.85);
+  background: var(--surface-strong);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 7px 10px;
+  padding: 6.5px 10px;
   border-radius: 9px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: var(--shadow);
-  transition: transform 100ms ease, background 140ms ease, color 140ms ease;
+  box-shadow: 2.5px 2.5px 0 rgba(15, 34, 56, 0.18);
+  transition: transform 110ms ease, box-shadow 110ms ease, background 140ms ease, color 140ms ease;
+}
+
+.chip-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 rgba(15, 34, 56, 0.22);
 }
 
 .chip-btn:active {
-  transform: scale(0.95);
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(15, 34, 56, 0.18);
 }
 
 .chip-btn.chip-active {
   background: var(--accent);
-  border-color: var(--accent-deep);
+  border-color: var(--ink);
   color: #ffffff;
 }
 
@@ -612,16 +672,77 @@ body {
   border-color: #a16207;
 }
 
-/* Clean movie framing during the opening cinematic + smooth fade-in on handoff */
-.telemetry-card,
-.control-strip,
-.action-dock {
-  transition: opacity 380ms ease;
+/* Subtle frosted radial speed lines during boost / high speed */
+.speed-lines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  background:
+    repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      rgba(255, 255, 255, 0.24) 0deg 1.1deg,
+      transparent 1.1deg 8.5deg
+    );
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.9) 96%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.9) 96%);
 }
 
-#app.intro-active .telemetry-card,
+/* Widescreen cinema letterbox framing & soft filmic vignette for the opening short film */
+.cinema-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  opacity: calc(var(--letterbox, 0) * 0.72);
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    transparent 52%,
+    rgba(9, 18, 32, 0.42) 100%
+  );
+  transition: opacity 180ms linear;
+}
+
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: clamp(32px, 6.8vh, 56px);
+  background: #08111e;
+  pointer-events: none;
+  z-index: 28;
+  will-change: transform;
+  transition: transform 140ms linear;
+}
+
+.cinema-bar-top {
+  top: 0;
+  transform-origin: top center;
+  transform: scaleY(var(--letterbox, 0));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cinema-bar-bottom {
+  bottom: 0;
+  transform-origin: bottom center;
+  transform: scaleY(var(--letterbox, 0));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Pure full-bleed movie framing during the opening cinematic + smooth reveal on handoff */
+.top-bar,
+.control-strip,
+.action-dock,
+.bottom-credit {
+  transition: opacity 420ms ease;
+}
+
+#app.intro-active .top-bar,
 #app.intro-active .control-strip,
-#app.intro-active .action-dock {
+#app.intro-active .action-dock,
+#app.intro-active .bottom-credit {
   opacity: 0;
   pointer-events: none;
 }
@@ -629,14 +750,14 @@ body {
 .skip-intro-btn {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 26px);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + clamp(32px, 6.8vh, 56px) + 10px);
   z-index: 35;
-  padding: 9px 14px;
+  padding: 8px 14px;
   font-family: var(--font-pixel);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   border: 2px solid var(--ink);
-  background: var(--surface-strong);
-  box-shadow: 3px 3px 0 rgba(15, 34, 56, 0.24);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 3px 3px 0 rgba(8, 17, 30, 0.38);
 }
 
 .skip-intro-btn[hidden] {

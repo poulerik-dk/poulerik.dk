@@ -35,6 +35,7 @@ export class InputManager {
   private onToggleCamera?: () => void;
   private onRestart?: () => void;
   private onToggleAudio?: () => void;
+  private onSkipIntro?: () => void;
   private onAnyInteract?: () => void;
 
   constructor(
@@ -43,6 +44,7 @@ export class InputManager {
       onToggleCamera?: () => void;
       onRestart?: () => void;
       onToggleAudio?: () => void;
+      onSkipIntro?: () => void;
       onAnyInteract?: () => void;
     }
   ) {
@@ -50,6 +52,7 @@ export class InputManager {
     this.onToggleCamera = callbacks.onToggleCamera;
     this.onRestart = callbacks.onRestart;
     this.onToggleAudio = callbacks.onToggleAudio;
+    this.onSkipIntro = callbacks.onSkipIntro;
     this.onAnyInteract = callbacks.onAnyInteract;
     this.isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
@@ -82,7 +85,10 @@ export class InputManager {
     }
 
     if (!this.keys.has(code)) {
-      if (code === 'Space') {
+      if (code === 'Escape' || code === 'Enter') {
+        this.onSkipIntro?.();
+      } else if (code === 'Space') {
+        this.onSkipIntro?.();
         this.queuedJump = true;
       } else if (code === 'KeyV' || code === 'KeyC') {
         this.onToggleCamera?.();

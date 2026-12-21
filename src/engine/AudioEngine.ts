@@ -714,4 +714,90 @@ export class AudioEngine {
     osc.stop(now + 0.75);
     lfo.stop(now + 0.75);
   }
+
+  /**
+   * Crisp Doppler ski-by whoosh when a reckless skier blasts past in the intro.
+   */
+  public playWhoosh(pan = 0): void {
+    if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.6;
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.exponentialRampToValueAtTime(1650, now + 0.18);
+    filter.frequency.exponentialRampToValueAtTime(280, now + 0.45);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.16);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+    src.connect(filter);
+    filter.connect(gain);
+    this.connectOutput(gain, pan);
+    src.start(now);
+    src.stop(now + 0.5);
+  }
+
+  /**
+   * Deep dramatic alpine bass-horn tension swell right before Dad Snemand erupts!
+   */
+  public playCinematicStinger(): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const freqs = [55, 82.4, 110];
+    for (let i = 0; i < freqs.length; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = i === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freqs[i] * 0.92, now);
+      osc.frequency.exponentialRampToValueAtTime(freqs[i] * 1.04, now + 0.92);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(180, now);
+      filter.frequency.exponentialRampToValueAtTime(920, now + 0.88);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.11 : 0.06, now + 0.78);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.08);
+    }
+  }
+
+  /**
+   * Warm 3-note cozy morning alpine chime at the start of the intro.
+   */
+  public playHearthChime(): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + idx * 0.16;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.045, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.58);
+    });
+  }
 }

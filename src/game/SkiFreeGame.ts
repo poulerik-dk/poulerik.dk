@@ -7,6 +7,7 @@ import { Skier } from '../entities/Skier';
 import { AbominableSnowman } from '../entities/Yeti';
 import { IntroCinematic } from './IntroCinematic';
 import { CameraMode, GameMode, HudSnapshot, RunPhase } from '../types';
+import { AlpineBackdrop } from '../world/AlpineBackdrop';
 import { REBASE_THRESHOLD_Z, Terrain } from '../world/Terrain';
 import { WorldManager } from '../world/WorldManager';
 
@@ -22,8 +23,17 @@ const YETI_CATCH_BONUS_SECONDS = 3;
 export class SkiFreeGame {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
+  private readonly fog: THREE.FogExp2;
   private readonly sunLight: THREE.DirectionalLight;
   private readonly sunTarget = new THREE.Object3D();
+  private readonly backdrop: AlpineBackdrop;
+
+  private readonly sunDayColor = new THREE.Color(0xfffaf0);
+  private readonly sunMorningColor = new THREE.Color(0xffe6bf);
+  private readonly sunFuryColor = new THREE.Color(0xd5e4ff);
+  private readonly fogDayColor = new THREE.Color(0xd7ecfd);
+  private readonly fogMorningColor = new THREE.Color(0xe6edf9);
+  private readonly fogFuryColor = new THREE.Color(0xb8cbe2);
 
   public readonly terrain: Terrain;
   public readonly world: WorldManager;
@@ -41,6 +51,7 @@ export class SkiFreeGame {
   private yetiTimeRemaining = YETI_HUNT_START_SECONDS;
   private hungryRumblePlayed = false;
   private simTime = 0;
+  private hitStopTimer = 0;
   private styleScore = 0;
   private skiersCaught = 0;
   private gatesPassed = 0;
@@ -80,13 +91,14 @@ export class SkiFreeGame {
     // Crisp alpine sky + matching distance mist
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xcfe7fc);
-    this.scene.fog = new THREE.FogExp2(0xd7ecfd, 0.0064);
+    this.fog = new THREE.FogExp2(0xd7ecfd, 0.0058);
+    this.scene.fog = this.fog;
 
     // Bright alpine lighting: warm sun + crisp sky/snow bounce for radiant white snow
     const hemi = new THREE.HemisphereLight(0xffffff, 0xc7def5, 1.38);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xfffaf0, 1.25);
+    this.sunLight = new THREE.DirectionalLight(0xfffaf0, 1.28);
     this.sunLight.castShadow = true;
     const shadowRes = isMobile ? 512 : 1024;
     this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
@@ -102,6 +114,7 @@ export class SkiFreeGame {
     this.sunLight.target = this.sunTarget;
 
     // Build game subsystems
+    this.backdrop = new AlpineBackdrop();
     this.terrain = new Terrain();
     this.world = new WorldManager(this.terrain);
     this.skier = new Skier();
@@ -113,6 +126,7 @@ export class SkiFreeGame {
     );
     this.audio = new AudioEngine();
 
+    this.scene.add(this.backdrop.group);
     this.scene.add(this.terrain.group);
     this.scene.add(this.world.group);
     this.scene.add(this.skier.group);
@@ -131,11 +145,14 @@ export class SkiFreeGame {
       onToggleCamera: () => this.toggleCamera(),
       onRestart: () => this.restartRun(true),
       onToggleAudio: () => this.toggleAudio(),
-      onAnyInteract: () => {
-        this.audio.unlock();
+      onSkipIntro: () => {
         if (this.phase === 'intro') {
           this.skipIntro();
-        } else if (this.phase === 'ready') {
+        }
+      },
+      onAnyInteract: () => {
+        this.audio.unlock();
+        if (this.phase === 'ready') {
           this.startRun();
         }
       },
@@ -150,6 +167,13 @@ export class SkiFreeGame {
       this.resetWorld('yeti', true);
     } else {
       this.startOpeningCinematic();
+      const introAt = Number(params.get('introAt'));
+      if (Number.isFinite(introAt) && introAt > 0) {
+        const steps = Math.min(800, Math.round(introAt * 60));
+        for (let i = 0; i < steps && this.phase === 'intro'; i++) {
+          this.step(this.fixedDt);
+        }
+      }
     }
   }
 
@@ -157,6 +181,7 @@ export class SkiFreeGame {
     this.mode = 'yeti';
     this.phase = 'intro';
     this.elapsedTime = 0;
+    this.hitStopTimer = 0;
     this.yetiTimeRemaining = YETI_HUNT_START_SECONDS;
     this.hungryRumblePlayed = false;
     this.skiersCaught = 0;
@@ -171,6 +196,8 @@ export class SkiFreeGame {
     this.yeti.reset();
     this.intro.start(this.terrain);
     this.syncSunToActivePlayer();
+    this.applyAtmosphereMood(this.intro.mood);
+    this.backdrop.update(0, this.terrain.getHeightAt(0, 0), 0, this.simTime, this.intro.mood);
     this.emitHud();
   }
 
@@ -328,7 +355,11 @@ export class SkiFreeGame {
       this.cameraController.reset(this.skier);
     }
 
+    this.hitStopTimer = 0;
     this.syncSunToActivePlayer();
+    this.applyAtmosphereMood(0);
+    const p = this.getActivePlayerPos();
+    this.backdrop.update(p.x, p.y, p.z, this.simTime, 0);
     this.emitHud();
   }
 
@@ -341,6 +372,18 @@ export class SkiFreeGame {
     this.sunLight.position.set(p.x + 26, p.y + 42, p.z + 18);
     this.sunTarget.position.set(p.x, p.y - 4, p.z - 14);
     this.sunTarget.updateMatrixWorld();
+  }
+
+  private applyAtmosphereMood(mood: number): void {
+    if (mood < 0) {
+      const k = Math.min(1, -mood);
+      this.sunLight.color.copy(this.sunDayColor).lerp(this.sunMorningColor, k);
+      this.fog.color.copy(this.fogDayColor).lerp(this.fogMorningColor, k);
+    } else {
+      const k = Math.min(1, mood);
+      this.sunLight.color.copy(this.sunDayColor).lerp(this.sunFuryColor, k);
+      this.fog.color.copy(this.fogDayColor).lerp(this.fogFuryColor, k);
+    }
   }
 
   private step(dt: number): void {
@@ -358,8 +401,32 @@ export class SkiFreeGame {
           this.handoffIntroToYetiHunt();
         }
       );
-      this.world.update(dt, 0, this.terrain.getHeightAt(0, 0), 0, this.simTime);
+
+      // Subtle cinematic FOV breathing during intro
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const portraitBoost = aspect < 1 ? Math.min(18, (1 - aspect) * 28) : 0;
+      const desiredFov = 56 + portraitBoost + this.intro.fovOffset;
+      this.cameraController.camera.aspect = aspect;
+      this.cameraController.camera.fov += (desiredFov - this.cameraController.camera.fov) * 0.14;
+      this.cameraController.camera.updateProjectionMatrix();
+
+      const oy = this.terrain.getHeightAt(0, 0);
+      this.world.update(dt, 0, oy, 0, this.simTime);
       this.syncSunToActivePlayer();
+      this.applyAtmosphereMood(this.intro.mood);
+      this.backdrop.update(0, oy, 0, this.simTime, this.intro.mood);
+
+      this.hudEmitTimer += dt;
+      if (this.hudEmitTimer >= 0.05) {
+        this.hudEmitTimer = 0;
+        this.emitHud();
+      }
+      return;
+    }
+
+    // Brief tactile arcade hit-stop freeze on heavy catches, tree smashes & crashes
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
       return;
     }
 
@@ -500,10 +567,13 @@ export class SkiFreeGame {
       }
     }
 
-    // Always keep terrain, snow, lift chairs, and particles alive
+    // Always keep terrain, snow, lift chairs, backdrop, and particles alive
     this.terrain.update(this.skier.x, this.skier.z);
     this.world.update(dt, this.skier.x, this.skier.y, this.skier.z, this.simTime);
     this.syncSunToActivePlayer();
+    const yetiThreat = this.yeti.getThreatLevel(this.skier);
+    this.applyAtmosphereMood(yetiThreat * 0.45);
+    this.backdrop.update(this.skier.x, this.skier.y, this.skier.z, this.simTime, yetiThreat * 0.45);
 
     // Update continuous ski audio beds
     this.audio.updateSkiBeds(
@@ -523,7 +593,7 @@ export class SkiFreeGame {
       this.skier,
       inputState.glanceBack,
       yetiActive ? this.yetiPosTmp : null,
-      this.yeti.getThreatLevel(this.skier),
+      yetiThreat,
       this.phase === 'eaten'
     );
 
@@ -575,7 +645,8 @@ export class SkiFreeGame {
         },
         onSmashTree: () => {
           this.audio.playCrash();
-          this.cameraController.addShake(0.24);
+          this.cameraController.addShake(0.26);
+          this.hitStopTimer = Math.max(this.hitStopTimer, 0.022);
         },
       });
 
@@ -617,6 +688,8 @@ export class SkiFreeGame {
       (pan) => this.audio.playSkierScream(pan, false)
     );
     this.syncSunToActivePlayer();
+    this.applyAtmosphereMood(0);
+    this.backdrop.update(this.playerYeti.x, this.playerYeti.y, this.playerYeti.z, this.simTime, 0);
 
     this.audio.updateSkiBeds(
       this.playerYeti.speed / 34,
@@ -650,7 +723,8 @@ export class SkiFreeGame {
         this.skiersCaught++;
         this.yetiTimeRemaining += YETI_CATCH_BONUS_SECONDS;
         this.playerYeti.triggerChomp();
-        this.cameraController.addShake(0.5);
+        this.cameraController.addShake(0.55);
+        this.hitStopTimer = 0.045;
         const pan = Math.max(-0.6, Math.min(0.6, dx / 8));
         this.audio.playSkierScream(pan, true);
         this.audio.playChomp(0);
@@ -685,6 +759,7 @@ export class SkiFreeGame {
     this.styleScore = Math.max(0, this.styleScore - 40);
     this.audio.playCrash();
     this.cameraController.addShake(0.55);
+    this.hitStopTimer = 0.045;
     this.world.emitBurst(this.skier.x, this.skier.y + 0.5, this.skier.z, 14, 0xf8fbff, 8, 6, 1.1);
   }
 
@@ -861,15 +936,23 @@ export class SkiFreeGame {
     const distance = Math.round(this.terrain.getDistanceMeters(activeZ));
     const yetiActive =
       !isYetiMode && (this.yeti.state === 'ambush' || this.yeti.state === 'chasing');
+    const speedKmh = Math.round((isYetiMode ? this.playerYeti.speed : this.skier.speed) * 3.6);
+    const boosting = isYetiMode ? this.playerYeti.boosting : this.skier.boosting;
+    const speedEffect =
+      this.phase === 'skiing'
+        ? Math.min(1, Math.max(0, (speedKmh - 96) / 36) * (boosting ? 1 : 0.45))
+        : 0;
 
     return {
       phase: this.phase,
       introPlaying: this.phase === 'intro',
+      introLetterbox: this.phase === 'intro' ? this.intro.letterboxAmount : 0,
       mode: this.mode,
       cameraMode: this.cameraController.mode,
       distance,
       time: isYetiMode ? this.yetiTimeRemaining : this.elapsedTime + this.penaltySeconds,
-      speedKmh: Math.round((isYetiMode ? this.playerYeti.speed : this.skier.speed) * 3.6),
+      speedKmh,
+      speedEffect,
       styleScore: this.styleScore,
       skiersCaught: this.skiersCaught,
       gatesPassed: this.gatesPassed,
@@ -877,7 +960,7 @@ export class SkiFreeGame {
       gatesMissed: this.gatesMissed,
       penaltySeconds: this.penaltySeconds,
       airborne: isYetiMode ? this.playerYeti.airborne : this.skier.airborne,
-      boosting: isYetiMode ? this.playerYeti.boosting : this.skier.boosting,
+      boosting,
       gloating: isYetiMode ? this.playerYeti.gloating : false,
       yetiActive,
       yetiDistance: yetiActive ? Math.round(this.yeti.getDistanceTo(this.skier)) : 0,

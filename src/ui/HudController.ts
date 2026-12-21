@@ -30,6 +30,7 @@ export class HudController {
   );
   private readonly glanceBtn = document.getElementById('btn-glance')!;
   private readonly dangerVignette = document.getElementById('danger-vignette')!;
+  private readonly speedLines = document.getElementById('speed-lines')!;
 
   private readonly endModal = document.getElementById('end-modal')!;
   private readonly endKicker = document.getElementById('end-kicker')!;
@@ -51,8 +52,17 @@ export class HudController {
   private readonly boostPad = document.getElementById('btn-boost')!;
   private readonly footerHint = document.getElementById('footer-hint')!;
 
+  private lastMetricVal = 0;
+  private lastCaughtVal = 0;
+
   constructor(private readonly game: SkiFreeGame) {
     this.bindControls();
+  }
+
+  private triggerPop(el: HTMLElement, className: string): void {
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
   }
 
   private bindControls(): void {
@@ -154,6 +164,7 @@ export class HudController {
 
   public update(snap: HudSnapshot): void {
     this.appEl.classList.toggle('intro-active', snap.introPlaying);
+    this.appEl.style.setProperty('--letterbox', snap.introLetterbox.toFixed(3));
     this.skipIntroBtn.hidden = !snap.introPlaying;
 
     for (const btn of this.modeBtns) {
@@ -166,16 +177,32 @@ export class HudController {
     this.timeEl.textContent = formatDaSeconds(snap.time);
     this.speedEl.textContent = `${snap.speedKmh}`;
 
+    const lowYetiTime = snap.mode === 'yeti' && snap.phase === 'skiing' && snap.time <= 10;
+    this.timeEl.classList.toggle('urgent', lowYetiTime);
+
+    let currentMetric = 0;
     if (snap.mode === 'freestyle') {
       this.metricLabelEl.textContent = 'STIL';
       this.metricEl.textContent = `${snap.styleScore}`;
+      currentMetric = snap.styleScore;
     } else if (snap.mode === 'yeti') {
       this.metricLabelEl.textContent = 'ÆDT';
       this.metricEl.textContent = `${snap.skiersCaught}`;
+      currentMetric = snap.skiersCaught;
     } else {
       this.metricLabelEl.textContent = 'PORTE';
       this.metricEl.textContent = `${snap.gatesPassed}/${snap.gatesTotal}`;
+      currentMetric = snap.gatesPassed;
     }
+
+    if (currentMetric > this.lastMetricVal && snap.phase === 'skiing') {
+      this.triggerPop(this.metricEl, 'pop');
+    }
+    if (snap.mode === 'yeti' && snap.skiersCaught > this.lastCaughtVal && snap.phase === 'skiing') {
+      this.triggerPop(this.timeEl, 'bonus-flash');
+    }
+    this.lastMetricVal = currentMetric;
+    this.lastCaughtVal = snap.skiersCaught;
 
     this.cameraLabelEl.textContent = snap.cameraMode === 'first' ? '1.' : '3.';
     this.cameraBtn.classList.toggle('chip-active', snap.cameraMode === 'first');
@@ -226,6 +253,7 @@ export class HudController {
       ? Math.min(0.95, snap.yetiThreat * 0.55 + snap.yetiSoundPulse * 0.42)
       : 0;
     this.dangerVignette.style.opacity = vignetteStrength.toFixed(2);
+    this.speedLines.style.opacity = snap.speedEffect.toFixed(2);
   }
 
   public showRunEnd(snap: HudSnapshot, reason: 'eaten' | 'finished'): void {

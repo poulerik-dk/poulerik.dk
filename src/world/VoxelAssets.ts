@@ -420,3 +420,114 @@ export function createBabyYetiRig(): {
   group.add(body);
   return { group, body, beanie, leftArm, rightArm };
 }
+
+/**
+ * Snowy wooden ranch fence segment framing Dad Snemand's cozy front yard.
+ */
+export function createYardFenceMesh(posts = 4): THREE.Group {
+  const group = new THREE.Group();
+  const boxes: VoxelBox[] = [];
+  const spacing = 1.6;
+  const totalW = (posts - 1) * spacing;
+  const startX = -totalW * 0.5;
+
+  for (let i = 0; i < posts; i++) {
+    const px = startX + i * spacing;
+    boxes.push(
+      { x: px, y: 0.55, z: 0, w: 0.24, h: 1.1, d: 0.24, color: 0x6b4423 },
+      { x: px, y: 1.14, z: 0, w: 0.28, h: 0.12, d: 0.28, color: 0xf4f9ff }
+    );
+  }
+  boxes.push(
+    { x: 0, y: 0.42, z: 0, w: totalW + 0.2, h: 0.16, d: 0.14, color: 0x7c502b },
+    { x: 0, y: 0.84, z: 0, w: totalW + 0.2, h: 0.16, d: 0.14, color: 0x7c502b },
+    { x: 0, y: 0.94, z: 0, w: totalW + 0.12, h: 0.08, d: 0.14, color: 0xf8fbff }
+  );
+
+  group.add(buildVoxelMesh(boxes));
+  return group;
+}
+
+/**
+ * Adorable tiny voxel mini-snowman built by Lille Snemand (with carrot nose & twig arms!).
+ */
+export function createMiniSnowmanMesh(): THREE.Group {
+  const group = new THREE.Group();
+  const mesh = buildVoxelMesh([
+    { x: 0, y: 0.28, z: 0, w: 0.62, h: 0.56, d: 0.62, color: 0xf1f7ff },
+    { x: 0, y: 0.72, z: 0, w: 0.46, h: 0.42, d: 0.46, color: 0xf8fbff },
+    { x: 0, y: 1.08, z: 0, w: 0.34, h: 0.32, d: 0.34, color: 0xffffff },
+    // Coal eyes & buttons
+    { x: -0.08, y: 1.13, z: -0.18, w: 0.06, h: 0.06, d: 0.05, color: 0x1e293b },
+    { x: 0.08, y: 1.13, z: -0.18, w: 0.06, h: 0.06, d: 0.05, color: 0x1e293b },
+    { x: 0, y: 0.78, z: -0.24, w: 0.06, h: 0.06, d: 0.04, color: 0x1e293b },
+    { x: 0, y: 0.64, z: -0.24, w: 0.06, h: 0.06, d: 0.04, color: 0x1e293b },
+    // Bright orange voxel carrot nose
+    { x: 0, y: 1.05, z: -0.26, w: 0.08, h: 0.08, d: 0.22, color: 0xf97316 },
+    // Tiny twig arms
+    { x: -0.36, y: 0.78, z: 0, w: 0.34, h: 0.06, d: 0.06, color: 0x6b4423 },
+    { x: 0.36, y: 0.78, z: 0, w: 0.34, h: 0.06, d: 0.06, color: 0x6b4423 },
+    // Cute green scarf
+    { x: 0, y: 0.91, z: 0, w: 0.42, h: 0.09, d: 0.42, color: 0x16a34a },
+  ]);
+  group.add(mesh);
+  return group;
+}
+
+/**
+ * Chunky red Danish enamel cocoa mug with rising voxel steam puffs!
+ */
+export function createCocoaMugMesh(): { group: THREE.Group; steamPuffs: THREE.Mesh[] } {
+  const group = new THREE.Group();
+  const mug = buildVoxelMesh(
+    [
+      { x: 0, y: 0, z: 0, w: 0.34, h: 0.36, d: 0.34, color: 0xdc2626 },
+      { x: 0, y: 0.16, z: 0, w: 0.28, h: 0.08, d: 0.28, color: 0x451a03 }, // warm cocoa
+      { x: 0.2, y: 0, z: 0, w: 0.12, h: 0.22, d: 0.08, color: 0xf8fafc }, // handle
+      { x: 0, y: 0.18, z: 0, w: 0.36, h: 0.05, d: 0.36, color: 0xf8fafc }, // white enamel rim
+    ],
+    false
+  );
+  group.add(mug);
+
+  const steamPuffs: THREE.Mesh[] = [];
+  for (let i = 0; i < 2; i++) {
+    const puff = buildVoxelMesh(
+      [{ x: 0, y: 0, z: 0, w: 0.14, h: 0.14, d: 0.14, color: 0xffffff }],
+      false
+    );
+    puff.position.set(0, 0.3 + i * 0.22, 0);
+    group.add(puff);
+    steamPuffs.push(puff);
+  }
+  return { group, steamPuffs };
+}
+
+/**
+ * Cozy wooden lantern post glowing warm amber outside the cabin.
+ */
+export function createLanternPostMesh(): THREE.Group {
+  const group = new THREE.Group();
+  const mesh = buildVoxelMesh([
+    { x: 0, y: 1.05, z: 0, w: 0.22, h: 2.1, d: 0.22, color: 0x5c3a1e },
+    { x: 0.26, y: 1.98, z: 0, w: 0.62, h: 0.16, d: 0.18, color: 0x5c3a1e },
+    { x: 0.48, y: 1.78, z: 0, w: 0.34, h: 0.1, d: 0.34, color: 0x334155 },
+    { x: 0.48, y: 1.56, z: 0, w: 0.26, h: 0.32, d: 0.26, color: 0xfde047 },
+    { x: 0.48, y: 1.38, z: 0, w: 0.32, h: 0.08, d: 0.32, color: 0x334155 },
+  ]);
+  group.add(mesh);
+  return group;
+}
+
+/**
+ * Crisp white voxel mail envelope with red seal (scatters when mailbox is smashed!).
+ */
+export function createLetterEnvelopeMesh(): THREE.Mesh {
+  return buildVoxelMesh(
+    [
+      { x: 0, y: 0, z: 0, w: 0.44, h: 0.06, d: 0.3, color: 0xf8fafc },
+      { x: 0, y: 0.035, z: 0, w: 0.1, h: 0.03, d: 0.1, color: 0xdc2626 },
+    ],
+    false
+  );
+}

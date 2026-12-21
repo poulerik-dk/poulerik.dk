@@ -45,11 +45,13 @@ export interface SlalomGate {
 export interface HudSnapshot {
   phase: RunPhase;
   introPlaying: boolean;
+  introLetterbox: number; // 0..1 smooth letterbox retraction during intro handoff
   mode: GameMode;
   cameraMode: CameraMode;
   distance: number; // meters traveled downhill
   time: number; // seconds elapsed (or remaining in yeti hunt mode)
   speedKmh: number;
+  speedEffect: number; // 0..1 edge speed-lines intensity during boost/high speed
   styleScore: number;
   skiersCaught: number;
   gatesPassed: number;

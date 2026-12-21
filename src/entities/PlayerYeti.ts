@@ -466,8 +466,12 @@ export class PlayerYeti {
           world.emitBurst(obs.x, obs.y + 0.9, obs.z, 12, 0x8893a0, 7, 6, 1.1);
           callbacks.onStubToe();
         } else {
-          const chipColor = obs.kind === 'rock' ? 0x8893a0 : 0x2ea057;
-          world.emitBurst(obs.x, obs.y + 1.4, obs.z, 10, chipColor, 8, 7, 1.15);
+          const isRock = obs.kind === 'rock';
+          const chipColor = isRock ? 0x8893a0 : 0x2ea057;
+          world.emitBurst(obs.x, obs.y + 1.5, obs.z, 10, chipColor, 8.5, 7.5, 1.15);
+          if (!isRock) {
+            world.emitBurst(obs.x, obs.y + 0.85, obs.z, 7, 0x6b4423, 7, 6.5, 0.95);
+          }
           world.emitBurst(obs.x, obs.y + 1.0, obs.z, 8, 0xf4f9ff, 8, 6, 1.0);
           callbacks.onSmashTree();
         }
