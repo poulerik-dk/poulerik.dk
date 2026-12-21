@@ -55,6 +55,20 @@ export class CameraController {
     this.camera.lookAt(this.currentLook);
   }
 
+  /**
+   * Seamless camera handoff from the opening cinematic with zero snap/jump.
+   */
+  public handoffFrom(pos: THREE.Vector3, look: THREE.Vector3): void {
+    this.eatCamTimer = 0;
+    this.shakeIntensity = 0;
+    this.glanceBlend = 0;
+    this.fpBlend = this.mode === 'first' ? 1 : 0;
+    this.currentPos.copy(pos);
+    this.currentLook.copy(look);
+    this.camera.position.copy(this.currentPos);
+    this.camera.lookAt(this.currentLook);
+  }
+
   public updateResponsiveFov(aspect: number, boosting: boolean, yetiThreat: number): void {
     // Portrait phones get a wider vertical FOV so trees, gates, and fleeing skiers stay clearly visible
     const portraitBoost = aspect < 1 ? Math.min(18, (1 - aspect) * 28) : 0;

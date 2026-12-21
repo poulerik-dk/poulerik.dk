@@ -551,7 +551,13 @@ body {
   border-color: #a16207;
 }
 
-/* Clean movie framing during the 6.4s opening cinematic */
+/* Clean movie framing during the opening cinematic + smooth fade-in on handoff */
+.telemetry-card,
+.control-strip,
+.action-dock {
+  transition: opacity 380ms ease;
+}
+
 #app.intro-active .telemetry-card,
 #app.intro-active .control-strip,
 #app.intro-active .action-dock {

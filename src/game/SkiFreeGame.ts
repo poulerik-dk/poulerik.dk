@@ -35,7 +35,7 @@ export class SkiFreeGame {
   public readonly input: InputManager;
   public readonly audio: AudioEngine;
 
-  private mode: GameMode = 'freestyle';
+  private mode: GameMode = 'yeti';
   private phase: RunPhase = 'intro';
   private elapsedTime = 0;
   private yetiTimeRemaining = YETI_HUNT_START_SECONDS;
@@ -144,19 +144,26 @@ export class SkiFreeGame {
     window.addEventListener('resize', this.handleResize);
 
     const params = new URLSearchParams(window.location.search);
-    const shouldSkipIntro = params.has('skipIntro') || params.has('yeti');
-    if (shouldSkipIntro) {
+    if (params.has('yeti')) {
       this.resetWorld('freestyle', true);
+    } else if (params.has('skipIntro')) {
+      this.resetWorld('yeti', true);
     } else {
       this.startOpeningCinematic();
     }
   }
 
   private startOpeningCinematic(): void {
-    this.mode = 'freestyle';
+    this.mode = 'yeti';
     this.phase = 'intro';
+    this.elapsedTime = 0;
+    this.yetiTimeRemaining = YETI_HUNT_START_SECONDS;
+    this.hungryRumblePlayed = false;
+    this.skiersCaught = 0;
+
     this.terrain.reset();
-    this.world.reset('freestyle');
+    // Pre-populate the mountain in Snemand hunt mode so fleeing skiers are already ahead during the orbit!
+    this.world.reset('yeti');
     this.skier.reset(this.terrain);
     this.skier.group.visible = false;
     this.skier.fpViewGroup.visible = false;
@@ -167,11 +174,33 @@ export class SkiFreeGame {
     this.emitHud();
   }
 
+  /**
+   * Seamless zero-cut handoff from the end of Beat 5 orbit directly into playable Snemand Hunt!
+   */
+  private handoffIntroToYetiHunt(): void {
+    this.mode = 'yeti';
+    this.phase = 'skiing';
+    this.elapsedTime = 0;
+    this.yetiTimeRemaining = YETI_HUNT_START_SECONDS;
+    this.hungryRumblePlayed = false;
+    this.skiersCaught = 0;
+
+    this.skier.group.visible = false;
+    this.skier.fpViewGroup.visible = false;
+    this.playerYeti.reset(this.terrain, true);
+    this.playerYeti.speed = 20;
+    this.playerYeti.setFirstPersonVisibility(this.cameraController.mode === 'first', true);
+
+    this.cameraController.handoffFrom(this.intro.camPos, this.intro.camLook);
+    this.emitHud();
+  }
+
   public skipIntro(): void {
     if (this.phase !== 'intro') return;
     this.audio.unlock();
-    this.intro.stop();
-    this.resetWorld(this.mode, true);
+    this.intro.finishIntoBackdrop();
+    this.handoffIntroToYetiHunt();
+    this.cameraController.reset(this.playerYeti);
   }
 
   private handleResize = (): void => {
@@ -319,10 +348,17 @@ export class SkiFreeGame {
     const inputState = this.input.sample();
 
     if (this.phase === 'intro') {
-      this.intro.update(dt, this.cameraController.camera, this.world, this.audio, () => {
-        this.resetWorld('freestyle', true);
-      });
-      this.world.update(dt, 0, this.terrain.getHeightAt(0, -18), -18, this.simTime);
+      this.intro.update(
+        dt,
+        this.cameraController.camera,
+        this.terrain,
+        this.world,
+        this.audio,
+        () => {
+          this.handoffIntroToYetiHunt();
+        }
+      );
+      this.world.update(dt, 0, this.terrain.getHeightAt(0, 0), 0, this.simTime);
       this.syncSunToActivePlayer();
       return;
     }
@@ -571,6 +607,7 @@ export class SkiFreeGame {
     }
 
     this.terrain.update(this.playerYeti.x, this.playerYeti.z);
+    this.intro.updateBackdrop(this.simTime, this.playerYeti.z);
     this.world.update(
       dt,
       this.playerYeti.x,

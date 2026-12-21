@@ -156,6 +156,12 @@ export class HudController {
     this.appEl.classList.toggle('intro-active', snap.introPlaying);
     this.skipIntroBtn.hidden = !snap.introPlaying;
 
+    for (const btn of this.modeBtns) {
+      const active = btn.dataset.mode === snap.mode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+
     this.distEl.textContent = `${snap.distance}m`;
     this.timeEl.textContent = formatDaSeconds(snap.time);
     this.speedEl.textContent = `${snap.speedKmh}`;
