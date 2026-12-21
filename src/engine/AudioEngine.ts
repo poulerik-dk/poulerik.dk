@@ -1,6 +1,7 @@
 /**
  * Procedural Web Audio synthesizer for SkiFree 3D.
  * Zero external audio assets — unlocks cleanly on first user gesture.
+ * Includes dual-formant monster voice & evil laugh synthesis with stereo panning.
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -29,7 +30,9 @@ export class AudioEngine {
 
   public unlock(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
@@ -50,6 +53,18 @@ export class AudioEngine {
       data[i] = Math.random() * 2 - 1;
     }
     return buffer;
+  }
+
+  private connectOutput(node: AudioNode, pan = 0): void {
+    if (!this.ctx) return;
+    if (typeof this.ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.01) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.9, Math.min(0.9, pan));
+      node.connect(panner);
+      panner.connect(this.ctx.destination);
+    } else {
+      node.connect(this.ctx.destination);
+    }
   }
 
   private setupContinuousBeds(): void {
@@ -98,8 +113,15 @@ export class AudioEngine {
     this.carveGain = carveGain;
   }
 
-  public updateSkiBeds(speedRatio: number, carveIntensity: number, airborne: boolean, active: boolean): void {
-    if (!this.ctx || !this.windGain || !this.windFilter || !this.carveGain || !this.carveFilter) return;
+  public updateSkiBeds(
+    speedRatio: number,
+    carveIntensity: number,
+    airborne: boolean,
+    active: boolean
+  ): void {
+    if (!this.ctx || !this.windGain || !this.windFilter || !this.carveGain || !this.carveFilter) {
+      return;
+    }
     const now = this.ctx.currentTime;
     if (!this.enabled || !active) {
       this.windGain.gain.setTargetAtTime(0, now, 0.08);
@@ -179,7 +201,6 @@ export class AudioEngine {
   public playCrash(): void {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Low thud
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
@@ -192,7 +213,6 @@ export class AudioEngine {
     osc.start(now);
     osc.stop(now + 0.25);
 
-    // Snow burst noise
     if (this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -230,52 +250,212 @@ export class AudioEngine {
     }
   }
 
-  public playYetiRoar(): void {
-    if (!this.enabled || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
-    const gain = this.ctx.createGain();
+  /**
+   * Dual-formant monster vocal syllable helper for authentic Yeti voice & evil laugh.
+   */
+  private playYetiSyllable(opts: {
+    startTime: number;
+    duration: number;
+    pitchStart: number;
+    pitchEnd: number;
+    f1Start: number;
+    f1End: number;
+    f2Start: number;
+    f2End: number;
+    volume: number;
+    gravelHz: number;
+    pan: number;
+  }): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = opts.startTime;
+    const t1 = t0 + opts.duration;
 
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(150, now);
-    osc.frequency.linearRampToValueAtTime(92, now + 0.55);
+    // Dual detuned vocal-cord oscillators for thick monstrous timbre
+    const oscA = ctx.createOscillator();
+    const oscB = ctx.createOscillator();
+    oscA.type = 'sawtooth';
+    oscB.type = 'sawtooth';
+    oscA.frequency.setValueAtTime(opts.pitchStart, t0);
+    oscA.frequency.exponentialRampToValueAtTime(Math.max(40, opts.pitchEnd), t1);
+    oscB.frequency.setValueAtTime(opts.pitchStart * 0.505, t0); // sub-octave chest resonance
+    oscB.frequency.exponentialRampToValueAtTime(Math.max(30, opts.pitchEnd * 0.505), t1);
 
-    lfo.frequency.setValueAtTime(28, now);
-    lfoGain.gain.setValueAtTime(22, now);
+    // Gravelly vocal-fry LFO
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.setValueAtTime(opts.gravelHz, t0);
+    lfoGain.gain.setValueAtTime(16, t0);
     lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
+    lfoGain.connect(oscA.frequency);
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.22, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    // Parallel formant filters (F1 = throat/jaw openness, F2 = vowel character)
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.Q.value = 3.2;
+    f1.frequency.setValueAtTime(opts.f1Start, t0);
+    f1.frequency.linearRampToValueAtTime(opts.f1End, t1);
 
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + 0.68);
-    lfo.stop(now + 0.68);
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.Q.value = 4.2;
+    f2.frequency.setValueAtTime(opts.f2Start, t0);
+    f2.frequency.linearRampToValueAtTime(opts.f2End, t1);
+
+    const subLow = ctx.createBiquadFilter();
+    subLow.type = 'lowpass';
+    subLow.frequency.value = 220;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.001, t0);
+    env.gain.linearRampToValueAtTime(opts.volume, t0 + Math.min(0.045, opts.duration * 0.25));
+    env.gain.exponentialRampToValueAtTime(0.001, t1);
+
+    oscA.connect(f1);
+    oscA.connect(f2);
+    oscB.connect(subLow);
+
+    // Add breathy raspy air noise through the vowel formants
+    if (this.noiseBuffer) {
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = this.noiseBuffer;
+      const nGain = ctx.createGain();
+      nGain.gain.value = 0.28;
+      nSrc.connect(nGain);
+      nGain.connect(f1);
+      nGain.connect(f2);
+      nSrc.start(t0);
+      nSrc.stop(t1 + 0.02);
+    }
+
+    f1.connect(env);
+    f2.connect(env);
+    subLow.connect(env);
+    this.connectOutput(env, opts.pan);
+
+    oscA.start(t0);
+    oscB.start(t0);
+    lfo.start(t0);
+    oscA.stop(t1 + 0.02);
+    oscB.stop(t1 + 0.02);
+    lfo.stop(t1 + 0.02);
   }
 
-  public playYetiStomp(proximity: number): void {
-    if (!this.enabled || !this.ctx || proximity <= 0.05) return;
+  /**
+   * Deep booming formant Yeti roar ("GRRR-AAAHH!") on ambush or lunge.
+   */
+  public playYetiRoar(pan = 0): void {
+    if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
+    this.playYetiSyllable({
+      startTime: now,
+      duration: 0.72,
+      pitchStart: 132,
+      pitchEnd: 74,
+      f1Start: 420,
+      f1End: 760,
+      f2Start: 920,
+      f2End: 1320,
+      volume: 0.28,
+      gravelHz: 31,
+      pan,
+    });
+  }
+
+  /**
+   * Iconic villainous Abominable Snowman evil laugh: "MUAAH - HA - HA - HA - HAA!"
+   */
+  public playYetiEvilLaugh(proximity: number, pan = 0, isVictory = false): void {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const volBase = isVictory ? 0.27 : 0.09 + Math.min(1, proximity) * 0.2;
+
+    // 5-syllable descending maniacal cadence: "MUAH! HA! HA! HA! HAAA!"
+    const syllables = [
+      { offset: 0.0, dur: 0.2, p0: 148, p1: 118, f1: 680, f2: 1240, gain: 1.05 },
+      { offset: 0.22, dur: 0.16, p0: 134, p1: 108, f1: 720, f2: 1340, gain: 0.98 },
+      { offset: 0.4, dur: 0.15, p0: 122, p1: 98, f1: 660, f2: 1220, gain: 0.94 },
+      { offset: 0.57, dur: 0.15, p0: 112, p1: 90, f1: 610, f2: 1150, gain: 0.9 },
+      { offset: 0.74, dur: 0.34, p0: 104, p1: 72, f1: 700, f2: 1100, gain: 1.08 },
+    ];
+
+    for (const s of syllables) {
+      this.playYetiSyllable({
+        startTime: now + s.offset,
+        duration: s.dur,
+        pitchStart: isVictory ? s.p0 * 1.08 : s.p0,
+        pitchEnd: isVictory ? s.p1 * 1.04 : s.p1,
+        f1Start: s.f1,
+        f1End: s.f1 * 0.86,
+        f2Start: s.f2,
+        f2End: s.f2 * 0.88,
+        volume: volBase * s.gain,
+        gravelHz: 26 + Math.random() * 6,
+        pan,
+      });
+    }
+  }
+
+  /**
+   * Close-range hungry guttural growl when the Yeti is right behind you.
+   */
+  public playYetiGrowl(proximity: number, pan = 0): void {
+    if (!this.enabled || !this.ctx || proximity <= 0.15) return;
+    const now = this.ctx.currentTime;
+    this.playYetiSyllable({
+      startTime: now,
+      duration: 0.42,
+      pitchStart: 96,
+      pitchEnd: 68,
+      f1Start: 360,
+      f1End: 520,
+      f2Start: 780,
+      f2End: 960,
+      volume: 0.08 + proximity * 0.18,
+      gravelHz: 38,
+      pan,
+    });
+  }
+
+  /**
+   * Heavy snow-crunching bass stomp scaling with distance — acts as an unmistakable proximity cue.
+   */
+  public playYetiStomp(proximity: number, pan = 0): void {
+    if (!this.enabled || !this.ctx || proximity <= 0.02) return;
+    const now = this.ctx.currentTime;
+    const prox = Math.min(1, Math.max(0, proximity));
+
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(85, now);
-    osc.frequency.exponentialRampToValueAtTime(34, now + 0.13);
-    gain.gain.setValueAtTime(0.04 + proximity * 0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.frequency.setValueAtTime(72 + prox * 38, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + 0.16);
+    gain.gain.setValueAtTime(0.05 + prox * 0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    this.connectOutput(gain, pan);
     osc.start(now);
-    osc.stop(now + 0.16);
+    osc.stop(now + 0.19);
+
+    // Crisp heavy snow crunch accompanying close footsteps
+    if (this.noiseBuffer && prox > 0.2) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 600 + prox * 900;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(prox * 0.08, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      src.connect(filter);
+      filter.connect(nGain);
+      this.connectOutput(nGain, pan);
+      src.start(now);
+      src.stop(now + 0.12);
+    }
   }
 
-  public playChomp(): void {
+  public playChomp(pan = 0): void {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     for (let i = 0; i < 3; i++) {
@@ -288,7 +468,7 @@ export class AudioEngine {
       gain.gain.setValueAtTime(0.14, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      this.connectOutput(gain, pan);
       osc.start(t);
       osc.stop(t + 0.13);
     }

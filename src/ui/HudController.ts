@@ -25,6 +25,9 @@ export class HudController {
   private readonly yetiAlert = document.getElementById('yeti-alert')!;
   private readonly yetiDistEl = document.getElementById('yeti-dist')!;
   private readonly yetiBarFill = document.getElementById('yeti-bar-fill')!;
+  private readonly yetiEqBars = Array.from(
+    document.querySelectorAll<HTMLElement>('#yeti-sound-eq i')
+  );
   private readonly glanceBtn = document.getElementById('btn-glance')!;
   private readonly dangerVignette = document.getElementById('danger-vignette')!;
 
@@ -152,16 +155,33 @@ export class HudController {
     this.jumpPad.classList.toggle('trick-ready', snap.airborne);
     this.boostPad.classList.toggle('boosting', snap.boosting);
 
-    // Eneste aktive banner: Den afskyelige snemand
+    // Eneste aktive banner: Den afskyelige snemand + visuel lyd-nærhedsmåler
     this.yetiAlert.hidden = !snap.yetiActive;
     if (snap.yetiActive) {
       this.yetiDistEl.textContent = `${snap.yetiDistance}m`;
       this.yetiBarFill.style.width = `${Math.round(snap.yetiThreat * 100)}%`;
       this.glanceBtn.hidden = snap.cameraMode !== 'first';
+      this.yetiAlert.classList.toggle('vocal-laugh', snap.yetiVocalizing === 'laugh');
+      this.yetiAlert.classList.toggle('vocal-roar', snap.yetiVocalizing === 'roar');
+
+      const nowSec = performance.now() * 0.015;
+      const energy = Math.min(1, snap.yetiThreat * 0.55 + snap.yetiSoundPulse * 0.85);
+      const weights = [0.65, 0.92, 1.0, 0.88, 0.6];
+      for (let i = 0; i < this.yetiEqBars.length; i++) {
+        const wave = 0.55 + 0.45 * Math.sin(nowSec + i * 1.4);
+        const h = Math.max(0.18, Math.min(1, (0.14 + energy * 0.92) * weights[i] * wave));
+        this.yetiEqBars[i].style.transform = `scaleY(${h.toFixed(2)})`;
+        this.yetiEqBars[i].style.background =
+          snap.yetiSoundPulse > 0.65 || snap.yetiThreat > 0.72 ? '#ffffff' : '#fde047';
+      }
+    } else {
+      this.yetiAlert.classList.remove('vocal-laugh', 'vocal-roar');
     }
-    this.dangerVignette.style.opacity = snap.yetiActive
-      ? (snap.yetiThreat * 0.85).toFixed(2)
-      : '0';
+
+    const vignetteStrength = snap.yetiActive
+      ? Math.min(0.95, snap.yetiThreat * 0.55 + snap.yetiSoundPulse * 0.42)
+      : 0;
+    this.dangerVignette.style.opacity = vignetteStrength.toFixed(2);
   }
 
   public showRunEnd(snap: HudSnapshot, reason: 'eaten' | 'finished'): void {

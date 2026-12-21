@@ -106,6 +106,7 @@ export class SkiFreeGame {
     this.scene.add(this.world.group);
     this.scene.add(this.skier.group);
     this.scene.add(this.yeti.group);
+    this.scene.add(this.yeti.effectsGroup);
 
     // Attach 1st-person ski tips & poles directly to the camera for rock-solid framing
     this.scene.add(this.cameraController.camera);
@@ -196,8 +197,8 @@ export class SkiFreeGame {
   public triggerYetiNow(): void {
     if (this.phase !== 'skiing') this.startRun();
     if (this.yeti.state === 'dormant') {
-      this.yeti.spawnAmbush(this.skier, this.terrain, this.world, () => {
-        this.audio.playYetiRoar();
+      this.yeti.spawnAmbush(this.skier, this.terrain, this.world, (pan) => {
+        this.audio.playYetiRoar(pan);
         this.cameraController.addShake(0.6);
       });
     }
@@ -295,27 +296,36 @@ export class SkiFreeGame {
 
       // Abominable Snowman trigger & chase AI
       this.yeti.update(dt, this.skier, this.terrain, this.world, {
-        onRoar: () => {
-          this.audio.playYetiRoar();
+        onRoar: (pan) => {
+          this.audio.playYetiRoar(pan);
           this.cameraController.addShake(0.65);
         },
-        onStomp: (proximity) => {
-          this.audio.playYetiStomp(proximity);
-          if (proximity > 0.25) {
-            this.cameraController.addShake(proximity * 0.28);
+        onLaugh: (proximity, pan, isVictory) => {
+          this.audio.playYetiEvilLaugh(proximity, pan, isVictory);
+          if (proximity > 0.35) {
+            this.cameraController.addShake(proximity * 0.25);
           }
         },
-        onCatchSkier: () => {
+        onGrowl: (proximity, pan) => {
+          this.audio.playYetiGrowl(proximity, pan);
+        },
+        onStomp: (proximity, pan) => {
+          this.audio.playYetiStomp(proximity, pan);
+          if (proximity > 0.2) {
+            this.cameraController.addShake(proximity * 0.3);
+          }
+        },
+        onCatchSkier: (pan) => {
           this.phase = 'eaten';
-          this.endModalDelay = 2.4;
+          this.endModalDelay = 2.8;
           this.endModalShown = false;
           this.cameraController.addShake(0.85);
-          this.audio.playYetiRoar();
+          this.audio.playYetiRoar(pan);
           this.saveBestScore();
           this.emitHud();
         },
-        onChomp: () => {
-          this.audio.playChomp();
+        onChomp: (pan) => {
+          this.audio.playChomp(pan);
         },
         onOutran: () => {
           this.styleScore += 500;
@@ -333,12 +343,15 @@ export class SkiFreeGame {
         this.cameraController.rebase(deltaZ, deltaY);
       }
     } else if (this.phase === 'eaten') {
-      // Continue animating the Yeti chomping & doing his iconic SkiFree victory dance!
+      // Continue animating the Yeti chomping, evil victory laugh, and joyful hops!
       this.yeti.update(dt, this.skier, this.terrain, this.world, {
         onRoar: () => {},
+        onLaugh: (proximity, pan, isVictory) =>
+          this.audio.playYetiEvilLaugh(proximity, pan, isVictory),
+        onGrowl: () => {},
         onStomp: () => {},
         onCatchSkier: () => {},
-        onChomp: () => this.audio.playChomp(),
+        onChomp: (pan) => this.audio.playChomp(pan),
         onOutran: () => {},
       });
       if (!this.endModalShown) {
@@ -576,6 +589,8 @@ export class SkiFreeGame {
       yetiActive,
       yetiDistance: yetiActive ? Math.round(this.yeti.getDistanceTo(this.skier)) : 0,
       yetiThreat: this.yeti.getThreatLevel(this.skier),
+      yetiSoundPulse: yetiActive ? this.yeti.soundPulse : 0,
+      yetiVocalizing: yetiActive ? this.yeti.vocalState : 'none',
       yetiSurvivedCount: this.yeti.survivedCount,
       bestScoreLabel: this.getBestScoreLabel(),
     };

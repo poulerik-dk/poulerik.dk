@@ -254,9 +254,44 @@ body {
   gap: 8px;
 }
 
+.yeti-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.yeti-sound-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.yeti-sound-eq i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: #fde047;
+  transform-origin: bottom center;
+  transform: scaleY(0.2);
+  transition: transform 65ms linear, background 120ms ease;
+}
+
+.yeti-alert.vocal-laugh {
+  box-shadow: 0 0 24px rgba(253, 224, 71, 0.55), 0 10px 26px rgba(185, 28, 28, 0.45);
+  border-color: #fde047;
+}
+
+.yeti-alert.vocal-roar {
+  box-shadow: 0 0 26px rgba(239, 68, 68, 0.72), 0 10px 26px rgba(185, 28, 28, 0.5);
+}
+
 .yeti-badge {
   font-family: var(--font-pixel);
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
@@ -579,6 +614,24 @@ body {
 
   .yeti-alert {
     top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+    padding: 7px 10px;
+  }
+
+  .yeti-alert-inner {
+    gap: 5px;
+  }
+
+  .yeti-badge {
+    font-size: 0.56rem;
+  }
+
+  .yeti-dist {
+    font-size: 0.74rem;
+  }
+
+  .yeti-glance-btn {
+    font-size: 0.6rem;
+    padding: 3px 6px;
   }
 
   .bottom-credit .hint-inline,

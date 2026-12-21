@@ -59,6 +59,8 @@ export interface HudSnapshot {
   yetiActive: boolean;
   yetiDistance: number; // meters behind/away from skier
   yetiThreat: number; // 0..1 proximity intensity
+  yetiSoundPulse: number; // 0..1 live acoustic impulse (stomps, roars, evil laugh)
+  yetiVocalizing: 'none' | 'roar' | 'laugh' | 'growl';
   yetiSurvivedCount: number;
   bestScoreLabel: string;
 }
