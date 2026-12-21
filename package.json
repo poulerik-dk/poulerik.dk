@@ -1,0 +1,20 @@
+{
+  "name": "poulerik-skifree-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D Voxel SkiFree for poulerik.dk — browser and mobile-friendly with 1st and 3rd person views",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

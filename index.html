@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="3D Voxel SkiFree by Poul Erik Venø — carve the endless mountain in 1st or 3rd person and outrun the Abominable Snowman."
+    />
+    <meta name="theme-color" content="#d7ebfa" />
+    <title>Poul Erik Venø — SkiFree 3D · poulerik.dk</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23cfe7fc'/%3E%3Crect x='13' y='23' width='6' height='5' fill='%236b4423'/%3E%3Crect x='6' y='18' width='20' height='6' fill='%231e6f3d'/%3E%3Crect x='9' y='12' width='14' height='6' fill='%23258549'/%3E%3Crect x='12' y='6' width='8' height='6' fill='%232ea057'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="3D Voxel SkiFree game viewport"></canvas>
+
+      <!-- Minimalist poulerik.dk header & telemetry -->
+      <header class="top-bar">
+        <div class="brand-cluster">
+          <h1 class="site-title">Poul Erik Venø</h1>
+          <a class="site-email" href="mailto:hej@poulerik.dk">hej@poulerik.dk</a>
+        </div>
+
+        <div class="telemetry-card" id="telemetry-card" aria-live="off">
+          <div class="tele-row">
+            <span class="tele-label">DIST</span>
+            <span class="tele-val" id="hud-dist">0m</span>
+          </div>
+          <div class="tele-row">
+            <span class="tele-label">TIME</span>
+            <span class="tele-val" id="hud-time">0.0s</span>
+          </div>
+          <div class="tele-row">
+            <span class="tele-label">SPD</span>
+            <span class="tele-val" id="hud-speed">0</span>
+          </div>
+          <div class="tele-row">
+            <span class="tele-label" id="hud-metric-label">STYLE</span>
+            <span class="tele-val accent" id="hud-metric">0</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Mode & View quick controls -->
+      <nav class="control-strip" aria-label="Game modes and camera controls">
+        <div class="segmented-modes" role="tablist" aria-label="SkiFree game modes">
+          <button class="seg-btn active" data-mode="freestyle" role="tab" aria-selected="true" id="btn-mode-freestyle">
+            Freestyle
+          </button>
+          <button class="seg-btn" data-mode="slalom" role="tab" aria-selected="false" id="btn-mode-slalom">
+            Slalom
+          </button>
+          <button class="seg-btn" data-mode="tree_slalom" role="tab" aria-selected="false" id="btn-mode-tree-slalom">
+            Tree Slalom
+          </button>
+        </div>
+
+        <div class="icon-actions">
+          <button class="chip-btn" id="btn-camera" title="Toggle 1st / 3rd Person (V)">
+            <span class="chip-tag" id="camera-label">3RD</span>
+            <span class="chip-sub">CAM</span>
+          </button>
+          <button class="chip-btn" id="btn-audio" title="Toggle Sound (M)" aria-pressed="true">
+            <span id="audio-label">SFX ON</span>
+          </button>
+          <button class="chip-btn" id="btn-tilt" title="Toggle Tilt Steering on Mobile" aria-pressed="false" hidden>
+            <span id="tilt-label">TILT OFF</span>
+          </button>
+          <button class="chip-btn" id="btn-restart" title="Restart Run (R)">↻</button>
+        </div>
+      </nav>
+
+      <!-- Yeti proximity warning & 1st-person glance-back trigger -->
+      <div class="yeti-alert" id="yeti-alert" hidden>
+        <div class="yeti-alert-inner">
+          <span class="yeti-badge">ABOMINABLE SNOWMAN</span>
+          <span class="yeti-dist" id="yeti-dist">40m</span>
+          <button class="yeti-glance-btn" id="btn-glance" title="Hold to look back (B)">
+            LOOK BACK
+          </button>
+        </div>
+        <div class="yeti-bar-track">
+          <div class="yeti-bar-fill" id="yeti-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Screen-edge danger vignette when Yeti is close -->
+      <div class="danger-vignette" id="danger-vignette" aria-hidden="true"></div>
+
+      <!-- Dynamic floating event callouts (trick names, gate hit/miss, Yeti warning, easter eggs) -->
+      <div class="callout-stack" id="callout-stack" aria-live="polite"></div>
+
+      <!-- Start hint banner (non-blocking, disappears as soon as you ski) -->
+      <section class="start-banner" id="start-banner">
+        <div class="start-card">
+          <p class="start-kicker">VOXEL SKIFREE 3D</p>
+          <p class="start-sub">
+            Carve down the slope, hit rainbow ramps for tricks, weave through slalom gates, and
+            press <strong>FAST</strong> to outrun the Yeti at <strong>2,000m</strong>.
+          </p>
+          <div class="start-controls-hint" id="start-controls-hint">
+            <span><strong>Desktop:</strong> Mouse or A/D · Space Jump/Trick · F Fast · V Cam</span>
+            <span><strong>Mobile:</strong> Drag to carve · Tap Jump/Trick · Hold FAST</span>
+          </div>
+          <button class="primary-cta" id="btn-start">DROP IN</button>
+        </div>
+      </section>
+
+      <!-- Run Finish / Yeti Ate You overlay -->
+      <section class="overlay-modal" id="end-modal" hidden>
+        <div class="modal-card">
+          <p class="modal-kicker" id="end-kicker">CHOMPED!</p>
+          <h2 class="modal-title" id="end-title">The Abominable Snowman got you.</h2>
+          <p class="modal-tip" id="end-tip">Tip: Hold FAST (F) at 2,000m to outrun the monster!</p>
+
+          <div class="modal-stats">
+            <div class="stat-box">
+              <span class="stat-k">DISTANCE</span>
+              <span class="stat-v" id="end-dist">0m</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k">TIME</span>
+              <span class="stat-v" id="end-time">0.0s</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k" id="end-metric-k">STYLE</span>
+              <span class="stat-v" id="end-metric-v">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-k">BEST</span>
+              <span class="stat-v" id="end-best">0</span>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button class="primary-cta" id="btn-play-again">SKI AGAIN</button>
+            <button class="secondary-cta" id="btn-switch-cam-end">TRY 1ST PERSON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile / Quick-action bottom controls -->
+      <div class="action-dock" id="action-dock">
+        <button class="action-pad jump-pad" id="btn-jump" type="button" aria-label="Jump or Trick">
+          <span class="pad-key">SPACE</span>
+          <span class="pad-label" id="jump-pad-label">JUMP</span>
+        </button>
+        <button class="action-pad boost-pad" id="btn-boost" type="button" aria-label="Fast Boost Mode">
+          <span class="pad-key">F</span>
+          <span class="pad-label">FAST</span>
+        </button>
+      </div>
+
+      <footer class="bottom-credit">
+        <span>made with 🍮 by Poul Erik</span>
+        <span class="sep">·</span>
+        <span class="hint-inline" id="footer-hint">V: 1st/3rd cam · F: fast · Space: jump/trick</span>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
