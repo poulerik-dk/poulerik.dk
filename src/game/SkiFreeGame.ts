@@ -4,13 +4,12 @@ import { AudioEngine } from '../engine/AudioEngine';
 import { InputManager } from '../engine/InputManager';
 import { Skier } from '../entities/Skier';
 import { AbominableSnowman } from '../entities/Yeti';
-import { CalloutEvent, CameraMode, GameMode, HudSnapshot, RunPhase } from '../types';
+import { CameraMode, GameMode, HudSnapshot, RunPhase } from '../types';
 import { REBASE_THRESHOLD_Z, Terrain } from '../world/Terrain';
 import { WorldManager } from '../world/WorldManager';
 
 interface GameCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
-  onCallout: (event: CalloutEvent) => void;
   onRunEnd: (snapshot: HudSnapshot, reason: 'eaten' | 'finished') => void;
 }
 
@@ -31,7 +30,7 @@ export class SkiFreeGame {
   public readonly audio: AudioEngine;
 
   private mode: GameMode = 'freestyle';
-  private phase: RunPhase = 'ready';
+  private phase: RunPhase = 'skiing';
   private elapsedTime = 0;
   private simTime = 0;
   private styleScore = 0;
@@ -125,7 +124,8 @@ export class SkiFreeGame {
     });
 
     window.addEventListener('resize', this.handleResize);
-    this.resetWorld('freestyle', false);
+    // Drop straight onto the slope with zero start banner
+    this.resetWorld('freestyle', true);
   }
 
   private handleResize = (): void => {
@@ -179,10 +179,6 @@ export class SkiFreeGame {
 
   public toggleCamera(): CameraMode {
     const next = this.cameraController.toggleMode();
-    this.callbacks.onCallout({
-      text: next === 'first' ? '1ST PERSON HELMET CAM' : '3RD PERSON CHASE CAM',
-      tone: 'good',
-    });
     this.emitHud();
     return next;
   }
@@ -203,10 +199,6 @@ export class SkiFreeGame {
       this.yeti.spawnAmbush(this.skier, this.terrain, this.world, () => {
         this.audio.playYetiRoar();
         this.cameraController.addShake(0.6);
-        this.callbacks.onCallout({
-          text: 'THE ABOMINABLE SNOWMAN! HOLD FAST (F)!',
-          tone: 'danger',
-        });
       });
     }
   }
@@ -260,10 +252,6 @@ export class SkiFreeGame {
         onTrick: (res) => {
           this.styleScore += res.points;
           this.audio.playTrick(res.combo);
-          this.callbacks.onCallout({
-            text: `${res.name}  +${res.points}`,
-            tone: 'style',
-          });
         },
         onLand: (clean, bonus) => {
           if (clean) {
@@ -271,15 +259,11 @@ export class SkiFreeGame {
             this.world.emitBurst(this.skier.x, this.skier.y + 0.1, this.skier.z, 10, 0xf8fbff, 6, 4, 1.0);
             if (bonus > 0) {
               this.styleScore += bonus;
-              this.callbacks.onCallout({
-                text: `STUCK LANDING! +${bonus}`,
-                tone: 'good',
-              });
             }
           }
         },
         onCrash: () => {
-          this.handleSkierCrash('WIPEOUT! -40');
+          this.handleSkierCrash();
         },
       });
 
@@ -314,10 +298,6 @@ export class SkiFreeGame {
         onRoar: () => {
           this.audio.playYetiRoar();
           this.cameraController.addShake(0.65);
-          this.callbacks.onCallout({
-            text: 'ABOMINABLE SNOWMAN! HOLD FAST (F)!',
-            tone: 'danger',
-          });
         },
         onStomp: (proximity) => {
           this.audio.playYetiStomp(proximity);
@@ -332,10 +312,6 @@ export class SkiFreeGame {
           this.cameraController.addShake(0.85);
           this.audio.playYetiRoar();
           this.saveBestScore();
-          this.callbacks.onCallout({
-            text: 'CHOMPED BY THE YETI!',
-            tone: 'danger',
-          });
           this.emitHud();
         },
         onChomp: () => {
@@ -344,10 +320,6 @@ export class SkiFreeGame {
         onOutran: () => {
           this.styleScore += 500;
           this.audio.playTrick(5);
-          this.callbacks.onCallout({
-            text: 'OUTRAN THE YETI! +500',
-            tone: 'easter',
-          });
         },
       });
 
@@ -413,12 +385,11 @@ export class SkiFreeGame {
     }
   }
 
-  private handleSkierCrash(message: string): void {
+  private handleSkierCrash(): void {
     this.styleScore = Math.max(0, this.styleScore - 40);
     this.audio.playCrash();
     this.cameraController.addShake(0.55);
     this.world.emitBurst(this.skier.x, this.skier.y + 0.5, this.skier.z, 14, 0xf8fbff, 8, 6, 1.1);
-    this.callbacks.onCallout({ text: message, tone: 'warn' });
   }
 
   private checkObstacleCollisions(): void {
@@ -442,7 +413,6 @@ export class SkiFreeGame {
           this.styleScore += 30;
           this.audio.playJump(true);
           this.world.emitBurst(obs.x, obs.y + 1.2, obs.z, 12, 0xfacc15, 6, 6, 0.9);
-          this.callbacks.onCallout({ text: 'BIG AIR! +30', tone: 'style' });
         }
         continue;
       }
@@ -464,20 +434,13 @@ export class SkiFreeGame {
           this.world.igniteTree(obs);
           this.styleScore += 75;
           this.audio.playTrick(2);
-          this.callbacks.onCallout({ text: 'BURNING TREE! +75', tone: 'easter' });
         }
         continue;
       }
 
       // Solid impact!
       if (this.skier.crash()) {
-        const label =
-          obs.kind === 'rock'
-            ? 'ROCK CRASH! -40'
-            : obs.kind === 'stump'
-              ? 'STUMP TRIP! -40'
-              : 'TREE SMASH! -40';
-        this.handleSkierCrash(label);
+        this.handleSkierCrash();
       }
       return;
     }
@@ -496,13 +459,11 @@ export class SkiFreeGame {
           dog.hitCooldown = 2;
           this.styleScore += 60;
           this.audio.playTrick(1);
-          this.callbacks.onCallout({ text: 'DOG HOP! +60', tone: 'easter' });
         } else {
           dog.hitCooldown = 2.5;
           this.audio.playDogBark();
           this.terrain.addYellowSnow(dog.x, dog.z);
           this.world.emitBurst(dog.x, this.skier.y + 0.4, dog.z, 10, 0xf4d03f, 5, 4, 0.9);
-          this.callbacks.onCallout({ text: 'WOOF! YELLOW SNOW!', tone: 'easter' });
         }
       }
     }
@@ -516,10 +477,9 @@ export class SkiFreeGame {
           rival.hitCooldown = 2;
           this.styleScore += 80;
           this.audio.playTrick(2);
-          this.callbacks.onCallout({ text: 'CLEARED RIVAL! +80', tone: 'style' });
         } else if (this.skier.crash()) {
           rival.hitCooldown = 2;
-          this.handleSkierCrash(rival.isSnowboarder ? 'BOARDER BUMP! -40' : 'SKIER COLLISION! -40');
+          this.handleSkierCrash();
         }
       }
     }
@@ -545,19 +505,11 @@ export class SkiFreeGame {
             5,
             0.9
           );
-          this.callbacks.onCallout({
-            text: `GATE ${gate.index}/${totalGates} ✓`,
-            tone: 'good',
-          });
         } else {
           gate.missed = true;
           this.gatesMissed++;
           this.penaltySeconds += 5;
           this.audio.playGate(false);
-          this.callbacks.onCallout({
-            text: `MISSED GATE ${gate.index} (+5s)`,
-            tone: 'warn',
-          });
         }
 
         // Did player complete the final gate?
@@ -596,7 +548,9 @@ export class SkiFreeGame {
     try {
       const raw = localStorage.getItem(key);
       if (!raw) return '—';
-      return this.mode === 'freestyle' ? `${raw} pts` : `${Number(raw).toFixed(1)}s`;
+      return this.mode === 'freestyle'
+        ? `${raw} pt`
+        : `${Number(raw).toFixed(1).replace('.', ',')}s`;
     } catch {
       return '—';
     }

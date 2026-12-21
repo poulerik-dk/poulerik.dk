@@ -63,7 +63,3 @@ export interface HudSnapshot {
   bestScoreLabel: string;
 }
 
-export interface CalloutEvent {
-  text: string;
-  tone: 'style' | 'good' | 'warn' | 'danger' | 'easter';
-}

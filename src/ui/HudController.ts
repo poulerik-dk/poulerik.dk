@@ -1,5 +1,9 @@
 import { SkiFreeGame } from '../game/SkiFreeGame';
-import { CalloutEvent, GameMode, HudSnapshot } from '../types';
+import { GameMode, HudSnapshot } from '../types';
+
+function formatDaSeconds(sec: number): string {
+  return `${sec.toFixed(1).replace('.', ',')}s`;
+}
 
 export class HudController {
   private readonly distEl = document.getElementById('hud-dist')!;
@@ -17,15 +21,12 @@ export class HudController {
   private readonly restartBtn = document.getElementById('btn-restart')!;
 
   private readonly modeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.seg-btn'));
-  private readonly startBanner = document.getElementById('start-banner')!;
-  private readonly startBtn = document.getElementById('btn-start')!;
 
   private readonly yetiAlert = document.getElementById('yeti-alert')!;
   private readonly yetiDistEl = document.getElementById('yeti-dist')!;
   private readonly yetiBarFill = document.getElementById('yeti-bar-fill')!;
   private readonly glanceBtn = document.getElementById('btn-glance')!;
   private readonly dangerVignette = document.getElementById('danger-vignette')!;
-  private readonly calloutStack = document.getElementById('callout-stack')!;
 
   private readonly endModal = document.getElementById('end-modal')!;
   private readonly endKicker = document.getElementById('end-kicker')!;
@@ -49,16 +50,10 @@ export class HudController {
   }
 
   private bindControls(): void {
-    // Show Tilt option on touch devices with orientation support
     if (this.game.input.isTouchDevice && 'DeviceOrientationEvent' in window) {
       this.tiltBtn.hidden = false;
-      this.footerHint.textContent = 'Drag to carve · Tap JUMP/TRICK · Hold FAST';
+      this.footerHint.textContent = 'Træk for at styre · Tryk HOP/TRICK · Hold FART';
     }
-
-    this.startBtn.addEventListener('click', () => {
-      this.startBanner.hidden = true;
-      this.game.startRun();
-    });
 
     this.modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -68,7 +63,6 @@ export class HudController {
           b.classList.toggle('active', active);
           b.setAttribute('aria-selected', String(active));
         });
-        this.startBanner.hidden = true;
         this.endModal.hidden = true;
         this.game.setMode(mode);
       });
@@ -80,19 +74,18 @@ export class HudController {
 
     this.audioBtn.addEventListener('click', () => {
       const enabled = this.game.toggleAudio();
-      this.audioLabelEl.textContent = enabled ? 'SFX ON' : 'SFX OFF';
+      this.audioLabelEl.textContent = enabled ? 'LYD TIL' : 'LYD FRA';
       this.audioBtn.setAttribute('aria-pressed', String(enabled));
     });
 
     this.tiltBtn.addEventListener('click', async () => {
       const enabled = await this.game.input.toggleTilt();
-      this.tiltLabelEl.textContent = enabled ? 'TILT ON' : 'TILT OFF';
+      this.tiltLabelEl.textContent = enabled ? 'VIP TIL' : 'VIP FRA';
       this.tiltBtn.setAttribute('aria-pressed', String(enabled));
       this.tiltBtn.classList.toggle('chip-active', enabled);
     });
 
     this.restartBtn.addEventListener('click', () => {
-      this.startBanner.hidden = true;
       this.endModal.hidden = true;
       this.game.restartRun(true);
     });
@@ -108,7 +101,6 @@ export class HudController {
       this.game.restartRun(true);
     });
 
-    // Pointer-safe hold for Glance Back (works for both touch & mouse!)
     const setGlance = (held: boolean) => (e: Event) => {
       e.preventDefault();
       this.game.input.setUiGlance(held);
@@ -119,10 +111,8 @@ export class HudController {
     this.glanceBtn.addEventListener('pointerleave', setGlance(false));
     this.glanceBtn.addEventListener('pointercancel', setGlance(false));
 
-    // Jump / Trick pad
     this.jumpPad.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      this.startBanner.hidden = true;
       this.game.input.triggerUiJump();
       this.jumpPad.classList.add('pressed');
     });
@@ -131,10 +121,8 @@ export class HudController {
     this.jumpPad.addEventListener('pointercancel', clearJump);
     this.jumpPad.addEventListener('pointerleave', clearJump);
 
-    // Fast / Tuck Boost pad (hold)
     const setBoost = (held: boolean) => (e: Event) => {
       e.preventDefault();
-      if (held) this.startBanner.hidden = true;
       this.game.input.setUiBoost(held);
       this.boostPad.classList.toggle('pressed', held);
     };
@@ -145,30 +133,26 @@ export class HudController {
   }
 
   public update(snap: HudSnapshot): void {
-    if (snap.phase !== 'ready') {
-      this.startBanner.hidden = true;
-    }
-
     this.distEl.textContent = `${snap.distance}m`;
-    this.timeEl.textContent = `${snap.time.toFixed(1)}s`;
+    this.timeEl.textContent = formatDaSeconds(snap.time);
     this.speedEl.textContent = `${snap.speedKmh}`;
 
     if (snap.mode === 'freestyle') {
-      this.metricLabelEl.textContent = 'STYLE';
+      this.metricLabelEl.textContent = 'STIL';
       this.metricEl.textContent = `${snap.styleScore}`;
     } else {
-      this.metricLabelEl.textContent = 'GATES';
+      this.metricLabelEl.textContent = 'PORTE';
       this.metricEl.textContent = `${snap.gatesPassed}/${snap.gatesTotal}`;
     }
 
-    this.cameraLabelEl.textContent = snap.cameraMode === 'first' ? '1ST' : '3RD';
+    this.cameraLabelEl.textContent = snap.cameraMode === 'first' ? '1.' : '3.';
     this.cameraBtn.classList.toggle('chip-active', snap.cameraMode === 'first');
 
-    this.jumpPadLabel.textContent = snap.airborne ? 'TRICK!' : 'JUMP';
+    this.jumpPadLabel.textContent = snap.airborne ? 'TRICK!' : 'HOP';
     this.jumpPad.classList.toggle('trick-ready', snap.airborne);
     this.boostPad.classList.toggle('boosting', snap.boosting);
 
-    // Yeti proximity indicator & danger edge pulse
+    // Eneste aktive banner: Den afskyelige snemand
     this.yetiAlert.hidden = !snap.yetiActive;
     if (snap.yetiActive) {
       this.yetiDistEl.textContent = `${snap.yetiDistance}m`;
@@ -180,57 +164,40 @@ export class HudController {
       : '0';
   }
 
-  public pushCallout(ev: CalloutEvent): void {
-    const el = document.createElement('div');
-    el.className = `callout callout-${ev.tone}`;
-    el.textContent = ev.text;
-    this.calloutStack.appendChild(el);
-
-    // Keep max 3 simultaneous callouts clean on mobile screens
-    while (this.calloutStack.children.length > 3) {
-      this.calloutStack.firstElementChild?.remove();
-    }
-
-    window.setTimeout(() => {
-      el.classList.add('out');
-      window.setTimeout(() => el.remove(), 260);
-    }, 1550);
-  }
-
   public showRunEnd(snap: HudSnapshot, reason: 'eaten' | 'finished'): void {
     this.endModal.hidden = false;
 
     if (reason === 'eaten') {
-      this.endKicker.textContent = 'CHOMPED!';
+      this.endKicker.textContent = 'HAPS!';
       this.endKicker.className = 'modal-kicker danger';
-      this.endTitle.textContent = 'The Abominable Snowman got you.';
+      this.endTitle.textContent = 'Den afskyelige snemand fangede dig.';
       this.endTip.textContent =
         snap.yetiSurvivedCount > 0
-          ? `You outran ${snap.yetiSurvivedCount} Yeti before getting caught! Hold FAST (F) to survive the next ambush.`
-          : 'Classic SkiFree secret: hold FAST (F) at 2,000m to outrun the monster!';
+          ? `Du løb fra ${snap.yetiSurvivedCount} ${snap.yetiSurvivedCount === 1 ? 'snemand' : 'snemænd'}, før du blev fanget! Hold FART (F) næste gang.`
+          : 'Klassisk SkiFree-trick: Hold FART (F) ved 2.000 m for at løbe fra snemanden!';
     } else {
       this.endKicker.textContent =
-        snap.mode === 'tree_slalom' ? 'TREE SLALOM COMPLETE' : 'SLALOM COMPLETE';
+        snap.mode === 'tree_slalom' ? 'TRÆSLALOM GENNEMFØRT' : 'SLALOM GENNEMFØRT';
       this.endKicker.className = 'modal-kicker good';
       this.endTitle.textContent =
         snap.gatesMissed === 0
-          ? 'Clean sweep! Zero missed gates.'
-          : `Finished with ${snap.gatesMissed} missed gate${snap.gatesMissed > 1 ? 's' : ''} (+${snap.penaltySeconds}s).`;
+          ? 'Fejlfri tur! Ingen missede porte.'
+          : `I mål med ${snap.gatesMissed} ${snap.gatesMissed === 1 ? 'misset port' : 'missede porte'} (+${snap.penaltySeconds}s).`;
       this.endTip.textContent =
-        'Switch to Freestyle to chase big air tricks and face the Yeti at 2,000m.';
+        'Skift til Freestyle for at lave tricks og møde den afskyelige snemand ved 2.000 m.';
     }
 
     this.endDist.textContent = `${snap.distance}m`;
-    this.endTime.textContent = `${snap.time.toFixed(1)}s`;
+    this.endTime.textContent = formatDaSeconds(snap.time);
     if (snap.mode === 'freestyle') {
-      this.endMetricK.textContent = 'STYLE';
+      this.endMetricK.textContent = 'STIL';
       this.endMetricV.textContent = `${snap.styleScore}`;
     } else {
-      this.endMetricK.textContent = 'GATES';
+      this.endMetricK.textContent = 'PORTE';
       this.endMetricV.textContent = `${snap.gatesPassed}/${snap.gatesTotal}`;
     }
     this.endBest.textContent = snap.bestScoreLabel;
     this.switchCamEndBtn.textContent =
-      snap.cameraMode === 'first' ? 'TRY 3RD PERSON' : 'TRY 1ST PERSON';
+      snap.cameraMode === 'first' ? 'PRØV 3. PERSON' : 'PRØV 1. PERSON';
   }
 }
